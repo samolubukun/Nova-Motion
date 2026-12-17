@@ -90,6 +90,12 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit): Promis
 
   // ---- Renderful ----
   if (u.hostname === "api.renderful.ai") {
+    if (method === "GET" && u.pathname.endsWith("/models")) {
+      return json({ models: [
+        { id: "seedream-4.5", capabilities: { resolutions: ["2048*2048", "2304*1728", "1728*2304", "2560*1440", "1440*2560"] } },
+        { id: "seedance-2.0-i2v", capabilities: { aspect_ratios: ["16:9", "9:16", "1:1"], resolutions: ["480p", "720p", "1080p"], durations: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] } },
+      ] });
+    }
     if (method === "POST") {
       const model = String(body.model);
       calls.push({ provider: "renderful", model, type: String(body.type), body });
@@ -225,6 +231,16 @@ async function main() {
   const text = await chatCompletion({ system: "whiteboard", user: "x", json: true });
   check(text.includes("scenes"), "LLM_PROVIDER=openai routes planning to api.openai.com");
   check(calls.some((c) => c.provider === "openai-llm"), "OpenAI endpoint was called");
+
+  // Renderful request normalisation against model capabilities
+  console.log("\n=== Renderful normalisation ===");
+  const { normalizeForModel, toRenderfulBody } = await import("../src/lib/renderful");
+  const img = normalizeForModel("text-to-image", toRenderfulBody("text-to-image", { prompt: "p", size: "1080*1920" }), { resolutions: ["2048*2048", "1728*2304", "1440*2560"] });
+  check(img.resolution === "1440*2560" && img.aspect_ratio === undefined && img._size === undefined, "size-style image model gets a 9:16 size, no aspect_ratio");
+  const vid = normalizeForModel("image-to-video", toRenderfulBody("image-to-video", { prompt: "p", image: "https://x/y.jpg", duration: 3, resolution: "720P", aspect_ratio: "9:16" }), { aspect_ratios: ["16:9", "9:16"], resolutions: ["720p", "1080p"], durations: [4, 6, 8] });
+  check(vid.duration === 4 && vid.resolution === "720p" && vid.aspect_ratio === "9:16", "video duration/resolution snapped to model capabilities");
+  const k = normalizeForModel("text-to-image", toRenderfulBody("text-to-image", { prompt: "p", size: "1920*1080" }), { aspect_ratios: ["1:1", "16:9"], resolutions: ["1K", "2K"] });
+  check(k.aspect_ratio === "16:9" && k.resolution === "2K", "1K/2K image model picks 16:9 + 2K");
 
   // 5) Gemini alone, and OpenAI failing -> Gemini fallback
   resetEnv({ GEMINI_API_KEY: "g-test" });

@@ -463,11 +463,12 @@ Every WaveSpeed-powered mode (TextToVideo, MicroDrama, UGC, Agentic, Vox, Zack D
 | `RENDERFUL_API_KEY` only | Images, video, music and LLM planning run on Renderful (`POST /api/v1/generations` + polling). |
 | Both | WaveSpeed is tried first; if it rejects or fails a request, Renderful takes over (and vice versa with `MEDIA_PROVIDER=renderful`). |
 
-* **Pipelines always address models by their WaveSpeed id**; `src/lib/renderful.ts` maps them to Renderful model ids (Seedream 4/4.5/5.0, Seedance 1.0/2.0, Veo 3.1, Grok Imagine, HappyHorse, MiniMax music in place of Lyria). Add or override entries with `RENDERFUL_MODEL_MAP`.
-* **LLM planning** (`src/lib/llm.ts`) goes through WaveSpeed's OpenAI-compatible endpoint, Renderful `text-to-text` (default model `kimi-k2.5`), OpenAI, or Google Gemini (`GEMINI_API_KEY`, default `gemini-2.5-flash`), in that order, depending on which keys exist; each is a fallback for the one before it (`LLM_PROVIDER` pins one first). OpenAI and Gemini work alone or together.
-* **Not available on Renderful**: Lyria music, SAM3 video segmentation, InfiniteTalk / lipsync-2 (agentic + UGC lip-sync), Grok / HappyHorse image-to-video. Those steps need a WaveSpeed key; where they are optional the pipeline continues without them.
+* **Pipelines always address models by their WaveSpeed id**; `src/lib/renderful.ts` maps them to Renderful model ids (Seedream 4/4.5/5.0, Seedance 1.0/2.0, Veo 3.1, Grok Imagine, HappyHorse, Wan 2.7 for Comic Drama, Kling lipsync, MiniMax music-2.5 in place of Lyria). Ids are the `id` values from the public `GET /api/v1/models` catalog, and every request is snapped to the model's supported aspect ratios / resolutions / durations from that same catalog. Add or override entries with `RENDERFUL_MODEL_MAP`.
+* **LLM planning** (`src/lib/llm.ts`) goes through WaveSpeed's OpenAI-compatible endpoint, Renderful `text-to-text` (default model `gemini-2.5-flash`), OpenAI, or Google Gemini (`GEMINI_API_KEY`, default `gemini-2.5-flash`), in that order, depending on which keys exist; each is a fallback for the one before it (`LLM_PROVIDER` pins one first). OpenAI and Gemini work alone or together.
+* **Not available on Renderful**: Lyria music (replaced by `music-2.5`), SAM3 video segmentation and InfiniteTalk (Agentic lip-sync). Those steps need a WaveSpeed key; where they are optional the pipeline continues without them.
+* **Cost**: Renderful video is priced per clip, not per second as WaveSpeed's quoted figures suggest. `seedance-2.0-i2v` is roughly $1–2 per clip, `seedance-2.0-fast-i2v` roughly $0.8–1.7 and `seedance-2.0-mini-i2v` roughly $0.5–1. Point a model at a cheaper tier with `RENDERFUL_MODEL_MAP`.
 * Renderful requires public URLs for media inputs (no base64 or uploads), so set `RENDER_SERVER_BASE_URL` to a public address or configure Spaces/R2 storage.
-* The Renderful docs don't publish per-model request schemas, so the request translation is best effort: verify with one real call per mode. If a model string is rejected, switch `RENDERFUL_MODEL_STYLE` (`short` ↔ `slug`).
+* Request parameters beyond the generic schema (`end_image_url`, `generate_audio`) are taken from the per-model docs pages and are unverified; check one real call per mode.
 
 ### Testing without API keys
 
