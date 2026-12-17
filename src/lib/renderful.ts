@@ -75,6 +75,9 @@ const MODEL_MAP: Record<string, RenderfulTarget> = {
   // Comic Drama uses Wan first/last-frame interpolation; Wan 2.7 i2v is the
   // Renderful model that lists first/last-frame support.
   "wavespeed-ai/wan-2.2/i2v-720p-ultra-fast": { type: "image-to-video", model: "wan-2.7-i2v" },
+  // HappyWan (WaveSpeed-only) -> closest Renderful equivalent (Wan 2.7: first/last frame, 720p/1080p)
+  "alibaba/happywan/image-to-video": { type: "image-to-video", model: "wan-2.7-i2v" },
+  "alibaba/happywan/text-to-video": { type: "text-to-video", model: "wan-2.7-t2v" },
   // Others
   "x-ai/grok-imagine-video/text-to-video": { type: "text-to-video", model: "grok-imagine-video" },
   "x-ai/grok-imagine-video/image-to-video": { type: "image-to-video", model: "grok-imagine-video-i2v" },

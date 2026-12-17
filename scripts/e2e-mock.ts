@@ -203,6 +203,8 @@ async function main() {
   wavespeedFails = false;
   await runPipelines("WaveSpeed only");
   check(calls.some((c) => c.provider === "wavespeed" && /seedream/.test(c.model)), "wavespeed image calls were made");
+  check(calls.some((c) => c.provider === "wavespeed" && c.model === "alibaba/happywan/image-to-video"), "narrated modes use HappyWan image-to-video");
+  check(calls.some((c) => c.provider === "wavespeed" && c.model === "alibaba/happywan/text-to-video"), "TextToVideo uses HappyWan text-to-video");
   check(!calls.some((c) => c.provider === "renderful"), "no Renderful calls");
 
   // 2) Renderful only
@@ -211,6 +213,7 @@ async function main() {
   const rf = calls.filter((c) => c.provider === "renderful");
   check(rf.length > 0 && !calls.some((c) => c.provider === "wavespeed"), "only Renderful media calls were made");
   check(rf.every((c) => c.type), "every Renderful request carries a `type`");
+  check(rf.some((c) => c.model === "wan-2.7-i2v") && rf.some((c) => c.model === "wan-2.7-t2v"), "HappyWan falls back to Wan 2.7 on Renderful");
   check(rf.some((c) => c.type === "text-to-image"), "text-to-image requests sent");
   check(rf.some((c) => c.type === "text-to-text"), "LLM planning went through text-to-text");
   check(rf.some((c) => c.type === "text-to-music"), "music mapped to a Renderful music model");

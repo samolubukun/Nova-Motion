@@ -23,8 +23,20 @@ import {
   toRenderfulBody,
 } from "./renderful";
 
+// HappyWan 1.0 (Alibaba): 2-45s clips, 480p-1080p, native audio included, ~$0.05-0.20/s.
+// The old default (Seedance 1.0 Pro Fast) is being retired on WaveSpeed.
 export const WAVESPEED_VIDEO_MODEL = () =>
-  process.env.WAVESPEED_VIDEO_MODEL || "bytedance/seedance-v1-pro-fast/text-to-video";
+  process.env.WAVESPEED_VIDEO_MODEL || "alibaba/happywan/text-to-video";
+
+/**
+ * Image-to-video model for the narrated modes (Whiteboard, Vox, Zack D,
+ * Stickman) — they add their own voiceover, so they don't need Seedance's
+ * (pricier) native audio. Precedence: per-pipeline override, then
+ * NARRATED_I2V_MODEL, then HappyWan 1.0 image-to-video (~$0.48 per 5s 720p
+ * clip vs ~$1.08 for Seedance 2.0).
+ */
+export const narratedI2VModel = (pipelineOverride?: string): string =>
+  pipelineOverride || process.env.NARRATED_I2V_MODEL || "alibaba/happywan/image-to-video";
 
 export const WAVESPEED_BASE_URL = "https://api.wavespeed.ai";
 

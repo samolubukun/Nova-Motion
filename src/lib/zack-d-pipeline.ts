@@ -17,7 +17,7 @@ import { fetchArrayBuffer } from "./http";
 import { chatCompletion } from "./llm";
 import * as path from "path";
 import { v4 as uuidv4 } from "uuid";
-import { WavespeedClient } from "./wavespeed";
+import { WavespeedClient, narratedI2VModel } from "./wavespeed";
 import { generateSpeechWithTimestamps, AURA_VOICES } from "./deepgram";
 import { DEFAULT_ELEVENLABS_VOICE_ID } from "./elevenlabs";
 import { uploadAsset, WavespeedTimelineAsset } from "./wavespeed-timeline";
@@ -38,10 +38,10 @@ const LLM_URL = process.env.ZACK_D_LLM_URL || "https://llm.wavespeed.ai/v1/chat/
 const LLM_MODEL = () =>
   process.env.ZACK_D_LLM_MODEL || process.env.WAVESPEED_LLM_MODEL || "deepseek/deepseek-v4-flash";
 
-// Image-to-video model for animating keyframes. Defaults to Seedance 2.0
-// (known-good payload contract with WavespeedClient); override with
-// ZACK_D_I2V_MODEL (e.g. "google/veo3.1/image-to-video") if preferred.
-const I2V_MODEL = () => process.env.ZACK_D_I2V_MODEL;
+// Image-to-video model for animating keyframes. Defaults to the narrated-mode
+// model (HappyWan 1.0, see narratedI2VModel); override with ZACK_D_I2V_MODEL
+// (e.g. "google/veo3.1/image-to-video") or NARRATED_I2V_MODEL.
+const I2V_MODEL = () => narratedI2VModel(process.env.ZACK_D_I2V_MODEL);
 
 // Transition cycle ported from the skill's assemble.py.
 const TRANSITIONS = ["fade", "wipeleft", "slideleft", "circleopen"] as const;

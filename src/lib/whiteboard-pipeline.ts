@@ -16,7 +16,7 @@ import { fetchArrayBuffer } from "./http";
 import { chatCompletion } from "./llm";
 import * as path from "path";
 import { v4 as uuidv4 } from "uuid";
-import { WavespeedClient } from "./wavespeed";
+import { WavespeedClient, narratedI2VModel } from "./wavespeed";
 import { generateSpeechWithTimestamps, AURA_VOICES } from "./deepgram";
 import { DEFAULT_ELEVENLABS_VOICE_ID } from "./elevenlabs";
 import { uploadAsset, WavespeedTimelineAsset } from "./wavespeed-timeline";
@@ -351,7 +351,7 @@ export async function generateWhiteboardVideoTimeline(
             ABSOLUTIZE(img, base),
             duration,
             "720p",
-            process.env.WHITEBOARD_I2V_MODEL || "bytedance/seedance-2.0/image-to-video"
+            narratedI2VModel(process.env.WHITEBOARD_I2V_MODEL)
           );
           const [clipUrl] = await client.pollPrediction(resultUrl, 5000, 600000);
           if (clipUrl) {

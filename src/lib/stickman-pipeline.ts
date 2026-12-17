@@ -21,7 +21,7 @@ import { fetchArrayBuffer } from "./http";
 import { chatCompletion } from "./llm";
 import * as path from "path";
 import { v4 as uuidv4 } from "uuid";
-import { WavespeedClient } from "./wavespeed";
+import { WavespeedClient, narratedI2VModel } from "./wavespeed";
 import { generateSpeechWithTimestamps, AURA_VOICES } from "./deepgram";
 import { DEFAULT_ELEVENLABS_VOICE_ID } from "./elevenlabs";
 import { uploadAsset, WavespeedTimelineAsset } from "./wavespeed-timeline";
@@ -49,8 +49,7 @@ const LLM_MODEL = () =>
   "deepseek/deepseek-v4-flash";
 
 // Animated mode I2V model (image → moving clip; no end frame needed here).
-const STICKMAN_I2V_MODEL = () =>
-  process.env.STICKMAN_I2V_MODEL || process.env.COMIC_I2V_MODEL || "wavespeed-ai/wan-2.2/i2v-720p-ultra-fast";
+const STICKMAN_I2V_MODEL = () => narratedI2VModel(process.env.STICKMAN_I2V_MODEL);
 
 // Image-edit model used for reference-locked scene images.
 const SCENE_EDIT_MODEL = () =>
@@ -244,12 +243,17 @@ async function generateAnimatedClip(
 ): Promise<string> {
   const motionPrompt = buildStickmanMotionPrompt(scene);
   const duration = Math.min(8, Math.max(5, Math.round(durationSec)));
-  const { resultUrl } = await client.triggerModel(STICKMAN_I2V_MODEL(), {
-    prompt: motionPrompt,
-    image: imageUrl,
-    duration,
-    enable_safety_checker: true,
-  });
+  const model = STICKMAN_I2V_MODEL();
+  // Wan 2.2 ultra-fast keeps its own payload contract (5/8s, no resolution);
+  // everything else uses the shared image-to-video payload.
+  const { resultUrl } = /wan-2\.2/.test(model)
+    ? await client.triggerModel(model, {
+        prompt: motionPrompt,
+        image: imageUrl,
+        duration,
+        enable_safety_checker: true,
+      })
+    : await client.triggerImageToVideo(motionPrompt, imageUrl, duration, "720p", model);
   const [clipUrl] = await client.pollPrediction(resultUrl, 5000, 600000);
   if (!clipUrl) throw new Error(`Clip generation returned no output for scene "${scene.title}"`);
   return clipUrl;
