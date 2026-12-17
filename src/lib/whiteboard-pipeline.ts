@@ -12,6 +12,8 @@
  *       (Ken Burns stills + lower-third kinetic captions).
  */
 import * as fs from "fs";
+import { fetchArrayBuffer } from "./http";
+import { chatCompletion } from "./llm";
 import * as path from "path";
 import { v4 as uuidv4 } from "uuid";
 import { WavespeedClient } from "./wavespeed";
@@ -43,8 +45,16 @@ const LLM_MODEL = () =>
 const WHITEBOARD_IMAGE_MODEL = () =>
   process.env.WHITEBOARD_IMAGE_MODEL || "bytedance/seedream-v5.0-pro";
 
-// SAM3 Video model for optional mask-guided segmentation.
+// SAM3 Video model for optional mask-guided segmentation. Off by default: the
+// masked output may be a mask overlay rather than the original footage, so it
+// must be opted into with WHITEBOARD_SAM3=true (WaveSpeed only).
 const SAM3_VIDEO_MODEL = "wavespeed-ai/sam3-video";
+const SAM3_ENABLED = () => process.env.WHITEBOARD_SAM3 === "true";
+
+// Animated scenes are image-to-video clips; the clip must be at least as long
+// as the narration or the voiceover would be cut off.
+const clipSeconds = (audioEndSec: number): number =>
+  Math.min(15, Math.max(5, Math.ceil(audioEndSec || 5)));
 
 // Seedream "WIDTH*HEIGHT" sizes per aspect ratio.
 const IMAGE_SIZES: Record<string, string> = {
@@ -68,44 +78,24 @@ function extractJson(text: string): string {
 
 // === 1. Storyboard plan (Director Agent) ===
 async function callWhiteboardPlanLLM(input: WhiteboardVideoInput): Promise<WhiteboardStoryPlan> {
-  const apiKey = process.env.WAVESPEED_API_KEY || process.env.OPENAI_API_KEY;
-  if (!apiKey) throw new Error("A WAVESPEED_API_KEY or OPENAI_API_KEY is required");
-
   const targetDurationSeconds = input.targetDurationSeconds || 40;
-  const response = await fetch(LLM_URL, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: LLM_MODEL(),
-      temperature: 0.7,
-      response_format: { type: "json_object" },
-      messages: [
-        {
-          role: "system",
-          content: buildWhiteboardDirectorSystemPrompt(
+  const content = await chatCompletion({
+    url: LLM_URL,
+    model: LLM_MODEL(),
+    temperature: 0.7,
+    json: true,
+    system: buildWhiteboardDirectorSystemPrompt(
             targetDurationSeconds,
             input.language || "English",
             input.tone || "informative",
             input.sceneCount
           ),
-        },
-        {
-          role: "user",
-          content: JSON.stringify({
+    user: JSON.stringify({
             topic: input.prompt,
             title: input.title || "",
             sceneCount: input.sceneCount,
           }),
-        },
-      ],
-    }),
-    signal: AbortSignal.timeout(120000),
   });
-
-  if (!response.ok) throw new Error(`LLM error ${response.status}: ${await response.text()}`);
-  const data = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
-  const content = data.choices?.[0]?.message?.content;
-  if (!content) throw new Error("LLM returned an empty storyboard");
   const parsed = JSON.parse(extractJson(content)) as WhiteboardStoryPlan;
   if (!Array.isArray(parsed.scenes) || parsed.scenes.length === 0) {
     throw new Error("LLM returned an invalid storyboard");
@@ -188,10 +178,11 @@ async function generateSceneImage(
   const imageUrl = outputs[0];
   if (!imageUrl) throw new Error(`Scene image returned no output for scene ${index + 1}`);
 
-  const buffer = await (await fetch(imageUrl)).arrayBuffer();
-  await uploadAsset(Buffer.from(buffer), `${jobId}-whiteboard-scene-${index}.jpg`, "image/jpeg");
+  // Persist so the render doesn't depend on the provider's expiring CDN URL.
+  const buffer = await fetchArrayBuffer(imageUrl);
+  const persistedUrl = await uploadAsset(Buffer.from(buffer), `${jobId}-whiteboard-scene-${index}.jpg`, "image/jpeg");
   console.log(`[Whiteboard] Scene ${index + 1} image ready.`);
-  return imageUrl;
+  return persistedUrl;
 }
 
 // === 3. Optional SAM3 Video segmentation ===
@@ -354,23 +345,25 @@ export async function generateWhiteboardVideoTimeline(
         if (!img) return;
         try {
           // Generate a short I2V clip from the whiteboard image
-          const duration = Math.min(8, Math.max(5, Math.round(sceneVoices[i].audioEndSec || 5)));
+          const duration = clipSeconds(sceneVoices[i].audioEndSec);
           const { resultUrl } = await client.triggerImageToVideo(
             `whiteboard drawing animation, marker strokes appearing on white surface, simple line art being drawn`,
-            img,
+            ABSOLUTIZE(img, base),
             duration,
             "720p",
-            "bytedance/seedance-2.0/image-to-video"
+            process.env.WHITEBOARD_I2V_MODEL || "bytedance/seedance-2.0/image-to-video"
           );
           const [clipUrl] = await client.pollPrediction(resultUrl, 5000, 600000);
           if (clipUrl) {
             // Optionally run SAM3 Video for mask-guided effects
-            const sam3Result = await segmentWithSAM3Video(
-              client,
-              clipUrl,
-              `${scene.description}, whiteboard drawing, key objects`,
-              true
-            );
+            const sam3Result = SAM3_ENABLED()
+              ? await segmentWithSAM3Video(
+                  client,
+                  clipUrl,
+                  `${scene.description}, whiteboard drawing, key objects`,
+                  true
+                )
+              : null;
             sceneClips[i] = sam3Result || clipUrl;
             console.log(`[Whiteboard] Scene ${i + 1}/${plan.scenes.length} clip ready${sam3Result ? " (SAM3 masked)" : ""}.`);
           }
@@ -415,7 +408,7 @@ export async function generateWhiteboardVideoTimeline(
 
     let sceneDurationMs: number;
     if (clipUrl) {
-      sceneDurationMs = Math.round(Math.min(8, Math.max(5, voice.audioEndSec || 5)) * 1000);
+      sceneDurationMs = clipSeconds(voice.audioEndSec) * 1000;
     } else if (imageUrl) {
       // Slideshow: hold the still for the narration plus breathing room.
       sceneDurationMs = Math.round(Math.max(2500, (voice.audioEndSec || 4) * 1000 + 800));

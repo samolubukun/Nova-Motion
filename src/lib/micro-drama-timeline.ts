@@ -16,6 +16,7 @@
  */
 
 import { WavespeedClient } from "./wavespeed";
+import { chatCompletion } from "./llm";
 import { getAspectRatioDimensions } from "../../shared/video-schema";
 import type { WavespeedTimelineAsset } from "./wavespeed-timeline";
 
@@ -32,7 +33,6 @@ export const WAVESPEED_FRAME_MODEL = () =>
 export const WAVESPEED_I2V_MODEL = () =>
   process.env.WAVESPEED_I2V_MODEL || "bytedance/seedance-2.0/image-to-video";
 
-const WAVESPEED_LLM_BASE_URL = "https://llm.wavespeed.ai/v1";
 
 interface MicroDramaCharacter {
   idx: number;
@@ -136,66 +136,20 @@ const FALLBACK_SHOTS: MicroDramaShot[] = [
   },
 ];
 
-// === WaveSpeed LLM (OpenAI-compatible Chat Completions) ===
-async function llmCall(payload: Record<string, unknown>): Promise<string> {
-  const apiKey = process.env.WAVESPEED_API_KEY;
-  if (!apiKey) {
-    throw new Error("WAVESPEED_API_KEY environment variable is not set in your .env.local file.");
-  }
-
-  const res = await fetch(`${WAVESPEED_LLM_BASE_URL}/chat/completions`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(120000),
-  });
-
-  if (!res.ok) {
-    const text = await res.text();
-    const err = new Error(`WaveSpeed LLM error: ${res.status} - ${text}`) as Error & { status?: number };
-    err.status = res.status;
-    throw err;
-  }
-
-  const data = (await res.json()) as { choices?: Array<{ message?: { content?: unknown } }> };
-  const content = data.choices?.[0]?.message?.content;
-  if (typeof content !== "string" || !content.trim()) {
-    throw new Error("WaveSpeed LLM returned empty content.");
-  }
-  return content;
-}
-
+// === LLM (WaveSpeed / Renderful / OpenAI, see llm.ts) ===
 async function wavespeedLLM(
   systemPrompt: string,
   userPrompt: string,
   temperature = 0.7,
   json = false
 ): Promise<string> {
-  const base: Record<string, unknown> = {
+  return chatCompletion({
     model: WAVESPEED_LLM_MODEL(),
-    messages: [
-      { role: "system", content: systemPrompt },
-      { role: "user", content: userPrompt },
-    ],
+    system: systemPrompt,
+    user: userPrompt,
     temperature,
-  };
-
-  try {
-    if (json) {
-      return await llmCall({ ...base, response_format: { type: "json_object" } });
-    }
-    return await llmCall(base);
-  } catch (err) {
-    const status = (err as { status?: number })?.status;
-    if (json && status && status >= 400 && status < 500) {
-      console.warn("[MicroDrama] LLM rejected JSON mode, retrying without response_format.");
-      return await llmCall(base);
-    }
-    throw err;
-  }
+    json,
+  });
 }
 
 function extractJSON(text: string): string {

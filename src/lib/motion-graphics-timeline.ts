@@ -1,4 +1,5 @@
 import { v4 as uuidv4 } from "uuid";
+import { chatCompletionsShim } from "./llm";
 import fs from "fs";
 import path from "path";
 import { generateSpeechWithTimestamps, AURA_VOICES } from "./deepgram";
@@ -80,6 +81,9 @@ async function uploadAsset(
 }
 
 async function callOpenAI(endpoint: string, payload: any): Promise<any> {
+  if (endpoint === "chat/completions" && !process.env.OPENAI_API_KEY) {
+    return chatCompletionsShim(payload);
+  }
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
     throw new Error("OPENAI_API_KEY environment variable is not set");

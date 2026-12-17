@@ -7,9 +7,11 @@ import {
   getDefaultColors,
   getDefaultAnimation,
 } from "../../shared/video-schema";
+import { chatCompletionsShim } from "./llm";
 
 // Call OpenAI chat completion endpoint
 async function callOpenAI(payload: any): Promise<any> {
+  if (!process.env.OPENAI_API_KEY) return chatCompletionsShim(payload);
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
     throw new Error("OPENAI_API_KEY environment variable is not set");

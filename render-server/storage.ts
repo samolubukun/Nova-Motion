@@ -118,6 +118,29 @@ export function getVideosDirectory(): string {
 }
 
 /**
+ * Remove stale pipeline assets (narration, scene images) from public/assets-temp.
+ */
+export function cleanupTempAssets(maxAgeHours: number = 24): number {
+  const dir = path.join(process.cwd(), "public", "assets-temp");
+  if (!fs.existsSync(dir)) return 0;
+  const cutoff = Date.now() - maxAgeHours * 60 * 60 * 1000;
+  let deleted = 0;
+  try {
+    for (const file of fs.readdirSync(dir)) {
+      const filePath = path.join(dir, file);
+      const stats = fs.statSync(filePath);
+      if (stats.isFile() && stats.mtimeMs < cutoff) {
+        fs.unlinkSync(filePath);
+        deleted++;
+      }
+    }
+  } catch (err) {
+    console.error("Error cleaning up temp assets:", err);
+  }
+  return deleted;
+}
+
+/**
  * Clean up old video files (older than specified hours)
  */
 export function cleanupOldVideos(maxAgeHours: number = 24): number {

@@ -365,7 +365,7 @@ A Storyboard-AI-style whiteboard drawing explainer — any topic becomes a narra
 * **Seedream whiteboard images**: Each scene gets a unique Seedream-generated whiteboard line-art image (`$0.027/image`; falls back to text-to-image; override via `WHITEBOARD_IMAGE_MODEL`).
 * **Slideshow mode (default, near-free)**: Scene stills are animated natively in Remotion with alternating Ken Burns zoom/pan — zero video-generation cost.
 * **Animated mode**: Each scene becomes a Seedance I2V clip (`$0.06/scene`; override via `WHITEBOARD_I2V_MODEL`) that plays the scene's action with cartoon motion while preserving the whiteboard line-art style.
-* **Optional SAM3 Video segmentation**: When `animation: "animated"`, each clip can be passed through WaveSpeed's SAM3 Video API to isolate key objects — the closest equivalent to Storyboard-AI's multi-pass per-object OpenCV drawing effect (`$0.05/5s billed`).
+* **Optional SAM3 Video segmentation** (WaveSpeed only, off by default): When `animationStyle: "animated"` and `WHITEBOARD_SAM3=true`, each clip is passed through WaveSpeed's SAM3 Video API to isolate key objects — the closest equivalent to Storyboard-AI's multi-pass per-object OpenCV drawing effect (`$0.05/5s billed`). The masked output replaces the clip, so check the result before enabling it in production. Clip length follows the narration (5-15s) so the voiceover is never cut off.
 * **Narration & captions**: Per-scene narration voiced by ElevenLabs (preferred) / Deepgram TTS with word-level timestamps, rendered as lower-third captions; optional Lyria background music.
 * **Async**: Returns a `jobId` immediately. Poll `GET /api/videos/{jobId}` for render status.
 
@@ -409,6 +409,8 @@ PEXELS_API_KEY=your-pexels-api-key
 PIXABAY_API_KEY=your-pixabay-api-key
 # TextToVideo, MicroDrama, UGC modes (Seedance/Seedream/Lyria) + Luma LLM fallback
 WAVESPEED_API_KEY=your-wavespeed-api-key
+# Renderful (https://renderful.ai) — use instead of, or alongside, WaveSpeed
+RENDERFUL_API_KEY=sk_your-renderful-api-key
 # Luma mode (Ray 3.2 video generation)
 LUMA_AGENTS_API_KEY=your-luma-agents-api-key
 
@@ -450,6 +452,26 @@ R2_BUCKET_NAME=your-bucket-name
 R2_PUBLIC_URL=https://your-account-id.r2.dev/your-bucket-name
 R2_DELETE_LOCAL_AFTER_UPLOAD=false
 ```
+
+### Media & LLM providers (WaveSpeed and/or Renderful)
+
+Every WaveSpeed-powered mode (TextToVideo, MicroDrama, UGC, Agentic, Vox, Zack D, Comic Drama, Stickman, Whiteboard) can run on **WaveSpeed**, on **[Renderful](https://renderful.ai/docs)**, or on both:
+
+| Keys set | Behaviour |
+| --- | --- |
+| `WAVESPEED_API_KEY` only | Everything runs on WaveSpeed (the original behaviour). |
+| `RENDERFUL_API_KEY` only | Images, video, music and LLM planning run on Renderful (`POST /api/v1/generations` + polling). |
+| Both | WaveSpeed is tried first; if it rejects or fails a request, Renderful takes over (and vice versa with `MEDIA_PROVIDER=renderful`). |
+
+* **Pipelines always address models by their WaveSpeed id**; `src/lib/renderful.ts` maps them to Renderful model ids (Seedream 4/4.5/5.0, Seedance 1.0/2.0, Veo 3.1, Grok Imagine, HappyHorse, MiniMax music in place of Lyria). Add or override entries with `RENDERFUL_MODEL_MAP`.
+* **LLM planning** (`src/lib/llm.ts`) goes through WaveSpeed's OpenAI-compatible endpoint, Renderful `text-to-text` (default model `kimi-k2.5`), or OpenAI, in that order, depending on which keys exist (`LLM_PROVIDER` pins one).
+* **Not available on Renderful**: Lyria music, SAM3 video segmentation, InfiniteTalk / lipsync-2 (agentic + UGC lip-sync), Grok / HappyHorse image-to-video. Those steps need a WaveSpeed key; where they are optional the pipeline continues without them.
+* Renderful requires public URLs for media inputs (no base64 or uploads), so set `RENDER_SERVER_BASE_URL` to a public address or configure Spaces/R2 storage.
+* The Renderful docs don't publish per-model request schemas, so the request translation is best effort: verify with one real call per mode. If a model string is rejected, switch `RENDERFUL_MODEL_STYLE` (`short` ↔ `slug`).
+
+### Testing without API keys
+
+`npm run test:e2e` runs every WaveSpeed/Renderful pipeline (Whiteboard, Stickman, Comic Drama, Zack D, Vox, TextToVideo) against an in-process mock of WaveSpeed, Renderful, Deepgram and OpenAI — no network or credits. It covers WaveSpeed-only, Renderful-only, provider fallback, and the OpenAI LLM path, and validates the generated timelines.
 
 A complete reference with per-key comments and setup links lives in `.env.local.example`. Each API key unlocks the modes it documents above; without a key the corresponding mode returns an error at submission time.
 
@@ -1176,6 +1198,9 @@ Polls the render queue status. Once rendering is completed, it uploads the final
 ### Render server cannot connect
 * Ensure the render server is running on port `3001` (`npm run render-server`).
 * If deploying, verify your Cloudflare Tunnel URL and ensure `RENDER_SERVER_SECRET` matches on both frontend and backend.
+
+### Render server refuses to start in production
+`RENDER_SERVER_SECRET` is required when `NODE_ENV=production`. Webhook URLs that point at private or loopback addresses are rejected unless `ALLOW_PRIVATE_WEBHOOKS=true`.
 
 ### Video fails to render
 * Verify that `ffmpeg` is installed: `ffmpeg -version`.

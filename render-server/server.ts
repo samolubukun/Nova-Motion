@@ -8,13 +8,20 @@ import express, { Request, Response, NextFunction } from "express";
 import cors from "cors";
 import { createJob, getJob, setRenderCallback, getQueueStats, enqueueExistingJob } from "./queue";
 import { renderVideo } from "./renderer";
-import { getVideosDirectory, cleanupOldVideos, ensureVideosDir } from "./storage";
+import { getVideosDirectory, cleanupOldVideos, cleanupTempAssets, ensureVideosDir } from "./storage";
 import { AgenticVideoRequestSchema, RenderRequestSchema, TextToVideoRequestSchema, MicroDramaRequestSchema, UGCRequestSchema, LumaRequestSchema, VoxRequestSchema, ZackDRequestSchema, ComicDramaRequestSchema, StickmanExplainerRequestSchema, WhiteboardVideoRequestSchema } from "../shared/video-schema";
 import { listAgenticCheckpoints } from "../src/lib/agentic-checkpoints";
 
 const app = express();
 const PORT = process.env.RENDER_SERVER_PORT || 3001;
 const RENDER_SECRET = process.env.RENDER_SERVER_SECRET;
+
+if (!RENDER_SECRET && process.env.NODE_ENV === "production") {
+  throw new Error("RENDER_SERVER_SECRET must be set when NODE_ENV=production (the render API would be unauthenticated).");
+}
+if (!RENDER_SECRET) {
+  console.warn("[Security] RENDER_SERVER_SECRET is not set — render endpoints are unauthenticated (dev only).");
+}
 
 // Middleware
 app.use(cors());
@@ -498,7 +505,8 @@ app.get("/stats", authenticate, (_req, res) => {
 // Manual cleanup endpoint (for maintenance)
 app.post("/cleanup", authenticate, (_req, res) => {
   const deleted = cleanupOldVideos(24);
-  res.json({ deleted, message: `Cleaned up ${deleted} old video files` });
+  const assets = cleanupTempAssets(24);
+  res.json({ deleted, assets, message: `Cleaned up ${deleted} old video files and ${assets} temp assets` });
 });
 
 // Error handling middleware
@@ -576,5 +584,9 @@ setInterval(() => {
   const deleted = cleanupOldVideos(24);
   if (deleted > 0) {
     console.log(`Cleanup: Removed ${deleted} old video files`);
+  }
+  const assets = cleanupTempAssets(24);
+  if (assets > 0) {
+    console.log(`Cleanup: Removed ${assets} stale temp assets`);
   }
 }, 60 * 60 * 1000);

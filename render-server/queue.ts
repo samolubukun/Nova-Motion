@@ -64,6 +64,8 @@ export interface RenderJob {
     sceneCount?: number;
     // Stickman params
     animation?: string;
+    // Whiteboard params (schema field name)
+    animationStyle?: string;
     // Vox (paper-collage explainer) params
     theme?: string;
     arc?: string;
@@ -93,6 +95,35 @@ const JOB_TTL_MS = 60 * 60 * 1000;
 // Callback for when a job should start rendering
 type RenderCallback = (job: RenderJob) => Promise<void>;
 let onRenderStart: RenderCallback | null = null;
+
+/**
+ * Webhooks are caller-supplied URLs, so refuse anything that isn't plain
+ * http(s) to a public host (blocks loopback / private ranges / metadata IPs).
+ * Set ALLOW_PRIVATE_WEBHOOKS=true to allow them (local development).
+ */
+export function isSafeWebhookUrl(raw: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+  if (process.env.ALLOW_PRIVATE_WEBHOOKS === "true") return true;
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".internal") || host.endsWith(".local")) return false;
+  if (host === "::1" || host === "::" || host.startsWith("fc") || host.startsWith("fd") || host.startsWith("fe80")) return false;
+  const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(host);
+  if (m) {
+    const [a, b] = [Number(m[1]), Number(m[2])];
+    if (a === 0 || a === 10 || a === 127) return false;
+    if (a === 169 && b === 254) return false;
+    if (a === 172 && b >= 16 && b <= 31) return false;
+    if (a === 192 && b === 168) return false;
+    if (a === 100 && b >= 64 && b <= 127) return false;
+  }
+  return true;
+}
 
 export function enqueueExistingJob(job: RenderJob): void {
   if (!jobs.has(job.id)) jobs.set(job.id, job);
@@ -161,9 +192,13 @@ export function updateJobStatus(
   if (updates.status === "completed" || updates.status === "failed") {
     if (job.webhookUrl) {
       console.log(`[Webhook] Triggering callback for job ${job.id} to ${job.webhookUrl}`);
-      fetch(job.webhookUrl, {
+      if (!isSafeWebhookUrl(job.webhookUrl)) {
+        console.warn(`[Webhook] Refusing to call non-public webhook URL for job ${job.id}.`);
+      } else fetch(job.webhookUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(10000),
+        redirect: "error",
         body: JSON.stringify({
           jobId: job.id,
           status: job.status,

@@ -13,6 +13,8 @@
  *       zooms on "zoom_impact" shots + fade/wipe/slide/circle-open cuts).
  */
 import * as fs from "fs";
+import { fetchArrayBuffer } from "./http";
+import { chatCompletion } from "./llm";
 import * as path from "path";
 import { v4 as uuidv4 } from "uuid";
 import { WavespeedClient } from "./wavespeed";
@@ -103,44 +105,24 @@ function extractJson(text: string): string {
 
 // === 1. Curiosity-loop beat map ===
 async function callBeatMapLLM(input: ZackDVideoInput): Promise<ZackDBeatMap> {
-  const apiKey = process.env.WAVESPEED_API_KEY || process.env.OPENAI_API_KEY;
-  if (!apiKey) throw new Error("A WAVESPEED_API_KEY or OPENAI_API_KEY is required");
-
   const targetDurationSeconds = input.targetDurationSeconds || 30;
-  const response = await fetch(LLM_URL, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: LLM_MODEL(),
-      temperature: 0.8,
-      response_format: { type: "json_object" },
-      messages: [
-        {
-          role: "system",
-          content: buildZackDSystemPrompt(
+  const content = await chatCompletion({
+    url: LLM_URL,
+    model: LLM_MODEL(),
+    temperature: 0.8,
+    json: true,
+    system: buildZackDSystemPrompt(
             targetDurationSeconds,
             input.language || "English",
             input.tone || "energetic",
             input.sceneCount
           ),
-        },
-        {
-          role: "user",
-          content: JSON.stringify({
+    user: JSON.stringify({
             topic: input.prompt,
             title: input.title || "",
             beatCount: input.sceneCount,
           }),
-        },
-      ],
-    }),
-    signal: AbortSignal.timeout(120000),
   });
-
-  if (!response.ok) throw new Error(`LLM error ${response.status}: ${await response.text()}`);
-  const data = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
-  const content = data.choices?.[0]?.message?.content;
-  if (!content) throw new Error("LLM returned an empty beat map");
   const parsed = JSON.parse(extractJson(content)) as ZackDBeatMap;
   if (!Array.isArray(parsed.beats) || parsed.beats.length === 0) {
     throw new Error("LLM returned an invalid beat map");
@@ -254,7 +236,7 @@ async function generateSheet(
     const [sheetUrl] = await client.pollPrediction(resultUrl, 5000, 300000);
     if (!sheetUrl) throw new Error("no output");
     // Persist so the asset survives provider cleanup and is inspectable.
-    const buffer = await (await fetch(sheetUrl)).arrayBuffer();
+    const buffer = await fetchArrayBuffer(sheetUrl);
     await uploadAsset(Buffer.from(buffer), `${jobId}-sheet-${index}-${sheet.name}.jpg`, "image/jpeg");
     console.log(`[ZackD] Character sheet "${sheet.name}" ready.`);
     return { name: sheet.name, url: sheetUrl };
@@ -281,7 +263,7 @@ async function generateShotClip(
   const [keyframeUrl] = await client.pollPrediction(resultUrl, 5000, 300000);
   if (!keyframeUrl) throw new Error(`Keyframe generation returned no output for shot ${shotIndex}`);
 
-  const buffer = await (await fetch(keyframeUrl)).arrayBuffer();
+  const buffer = await fetchArrayBuffer(keyframeUrl);
   const persistedKeyframe = await uploadAsset(
     Buffer.from(buffer),
     `${jobId}-keyframe-${shotIndex}.jpg`,

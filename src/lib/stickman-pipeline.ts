@@ -17,6 +17,8 @@
  *       composition (Ken Burns stills or clips + lower-third captions).
  */
 import * as fs from "fs";
+import { fetchArrayBuffer } from "./http";
+import { chatCompletion } from "./llm";
 import * as path from "path";
 import { v4 as uuidv4 } from "uuid";
 import { WavespeedClient } from "./wavespeed";
@@ -113,44 +115,24 @@ function extractJson(text: string): string {
 
 // === 1. Storyboard plan ===
 async function callStickmanPlanLLM(input: StickmanExplainerVideoInput): Promise<StickmanStoryPlan> {
-  const apiKey = process.env.WAVESPEED_API_KEY || process.env.OPENAI_API_KEY;
-  if (!apiKey) throw new Error("A WAVESPEED_API_KEY or OPENAI_API_KEY is required");
-
   const targetDurationSeconds = input.targetDurationSeconds || 40;
-  const response = await fetch(LLM_URL, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: LLM_MODEL(),
-      temperature: 0.7,
-      response_format: { type: "json_object" },
-      messages: [
-        {
-          role: "system",
-          content: buildStickmanSystemPrompt(
+  const content = await chatCompletion({
+    url: LLM_URL,
+    model: LLM_MODEL(),
+    temperature: 0.7,
+    json: true,
+    system: buildStickmanSystemPrompt(
             targetDurationSeconds,
             input.language || "English",
             input.tone || "curious and energetic",
             input.sceneCount
           ),
-        },
-        {
-          role: "user",
-          content: JSON.stringify({
+    user: JSON.stringify({
             topic: input.prompt,
             title: input.title || "",
             sceneCount: input.sceneCount,
           }),
-        },
-      ],
-    }),
-    signal: AbortSignal.timeout(120000),
   });
-
-  if (!response.ok) throw new Error(`LLM error ${response.status}: ${await response.text()}`);
-  const data = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
-  const content = data.choices?.[0]?.message?.content;
-  if (!content) throw new Error("LLM returned an empty storyboard");
   const parsed = JSON.parse(extractJson(content)) as StickmanStoryPlan;
   if (!Array.isArray(parsed.scenes) || parsed.scenes.length === 0) {
     throw new Error("LLM returned an invalid storyboard");
@@ -210,7 +192,7 @@ async function generateCharacterRef(
   const { resultUrl } = await client.triggerImage(prompt, CHAR_REF_SIZE);
   const [refUrl] = await client.pollPrediction(resultUrl, 5000, 300000);
   if (!refUrl) throw new Error("character reference returned no output");
-  const buffer = await (await fetch(refUrl)).arrayBuffer();
+  const buffer = await fetchArrayBuffer(refUrl);
   await uploadAsset(Buffer.from(buffer), `${jobId}-stickman-char-ref.jpg`, "image/jpeg");
   console.log("[StickmanExplainer] Character reference ready.");
   return refUrl;
@@ -245,7 +227,7 @@ async function generateSceneImage(
   }
   if (!imageUrl) throw new Error(`Scene image returned no output for scene ${index + 1}`);
 
-  const buffer = await (await fetch(imageUrl)).arrayBuffer();
+  const buffer = await fetchArrayBuffer(imageUrl);
   await uploadAsset(Buffer.from(buffer), `${jobId}-stickman-scene-${index}.jpg`, "image/jpeg");
   console.log(`[StickmanExplainer] Scene ${index + 1} image ready.`);
   // Provider CDN URL — reusable both by downstream WaveSpeed calls and by

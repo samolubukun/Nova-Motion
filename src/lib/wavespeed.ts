@@ -5,7 +5,23 @@
  * The video model is read from `WAVESPEED_VIDEO_MODEL` and defaults to
  * `bytedance/seedance-v1-pro-fast/text-to-video` ($0.06/run — the cheapest
  * Seedance variant on WaveSpeed, still decent quality).
+ *
+ * Provider routing: this client is the single media entry point for every
+ * pipeline. It talks to WaveSpeed and/or Renderful (MEDIA_PROVIDER=auto|
+ * wavespeed|renderful; auto = every provider with an API key, WaveSpeed first).
+ * Models are always addressed by their WaveSpeed id; for Renderful they are
+ * translated via renderful.ts. If the first provider fails to accept a job, the
+ * next one is tried. `pollPrediction` routes by the result URL.
  */
+
+import {
+  hasRenderfulKey,
+  isRenderfulUrl,
+  mapModelToRenderful,
+  pollRenderful,
+  submitRenderful,
+  toRenderfulBody,
+} from "./renderful";
 
 export const WAVESPEED_VIDEO_MODEL = () =>
   process.env.WAVESPEED_VIDEO_MODEL || "bytedance/seedance-v1-pro-fast/text-to-video";
@@ -22,20 +38,34 @@ interface WavespeedTask {
 
 type WavespeedResponse = WavespeedTask & { data?: WavespeedTask };
 
+type Provider = "wavespeed" | "renderful";
+
+export function mediaProviders(): Provider[] {
+  const available: Provider[] = [];
+  if (process.env.WAVESPEED_API_KEY) available.push("wavespeed");
+  if (hasRenderfulKey()) available.push("renderful");
+  const pinned = process.env.MEDIA_PROVIDER;
+  if (pinned === "wavespeed" || pinned === "renderful") {
+    return available.includes(pinned)
+      ? [pinned, ...available.filter((p) => p !== pinned)]
+      : available;
+  }
+  return available;
+}
+
 export class WavespeedClient {
-  private apiKey: string;
+  private providers: Provider[];
   private headers: Record<string, string>;
 
   constructor() {
-    const apiKey = process.env.WAVESPEED_API_KEY;
-    if (!apiKey) {
+    this.providers = mediaProviders();
+    if (!this.providers.length) {
       throw new Error(
-        "WAVESPEED_API_KEY environment variable is not set in your .env.local file."
+        "No media provider configured: set WAVESPEED_API_KEY and/or RENDERFUL_API_KEY in your .env.local file."
       );
     }
-    this.apiKey = apiKey;
     this.headers = {
-      Authorization: `Bearer ${apiKey}`,
+      Authorization: `Bearer ${process.env.WAVESPEED_API_KEY || ""}`,
       "Content-Type": "application/json",
     };
   }
@@ -48,6 +78,7 @@ export class WavespeedClient {
       method: data ? "POST" : "GET",
       headers: this.headers,
       body: data ? JSON.stringify(data) : undefined,
+      signal: AbortSignal.timeout(60000),
     });
 
     if (!response.ok) {
@@ -80,6 +111,35 @@ export class WavespeedClient {
   }
 
   /**
+   * Route a WaveSpeed-style request (model id + payload) to the configured
+   * providers, falling back to the next one if a provider rejects or cannot
+   * serve the model.
+   */
+  private async route(
+    modelId: string,
+    payload: Record<string, unknown>
+  ): Promise<{ predictionId: string; resultUrl: string }> {
+    const errors: string[] = [];
+    for (const provider of this.providers) {
+      try {
+        if (provider === "wavespeed") {
+          return await this.submit(`/api/v3/${modelId}`, payload);
+        }
+        const target = mapModelToRenderful(modelId);
+        if (!target) {
+          throw new Error(`no Renderful equivalent for model "${modelId}" (set RENDERFUL_MODEL_MAP to add one)`);
+        }
+        return await submitRenderful(target, toRenderfulBody(target.type, payload));
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        errors.push(`${provider}: ${msg}`);
+        console.warn(`[Media] ${provider} could not run ${modelId}: ${msg}`);
+      }
+    }
+    throw new Error(`All media providers failed for ${modelId} — ${errors.join(" | ")}`);
+  }
+
+  /**
    * Trigger any WaveSpeed model by its full model id (e.g.
    * `google/veo3.1/text-to-video`, `x-ai/grok-imagine-video/image-to-video`).
    * Used by the UGC mode to drive any model from the shared model registry.
@@ -88,7 +148,7 @@ export class WavespeedClient {
     console.log(
       `[WaveSpeed] Requesting ${modelId}: ${JSON.stringify(payload).slice(0, 240)}`
     );
-    return this.submit(`/api/v3/${modelId}`, payload);
+    return this.route(modelId, payload);
   }
 
   /**
@@ -103,7 +163,7 @@ export class WavespeedClient {
     console.log(
       `[WaveSpeed] Requesting ${model} video: prompt='${prompt}', aspect_ratio='${aspectRatio}', resolution='${resolution}', duration=${duration}s`
     );
-    return this.submit(`/api/v3/${model}`, {
+    return this.route(model, {
       prompt,
       aspect_ratio: aspectRatio,
       resolution,
@@ -121,7 +181,7 @@ export class WavespeedClient {
     console.log(
       `[WaveSpeed] Requesting ${selectedModel} image: size='${size}', prompt='${prompt.slice(0, 120)}...'`
     );
-    return this.submit(`/api/v3/${selectedModel}`, {
+    return this.route(selectedModel, {
       prompt,
       size,
     });
@@ -138,7 +198,7 @@ export class WavespeedClient {
     console.log(
       `[WaveSpeed] Requesting ${selectedModel} image-to-video: duration=${duration}s, resolution='${resolution}', prompt='${prompt.slice(0, 120)}...'`
     );
-    return this.submit(`/api/v3/${selectedModel}`, {
+    return this.route(selectedModel, {
       prompt,
       image: imageUrl,
       duration,
@@ -152,7 +212,7 @@ export class WavespeedClient {
    */
   async triggerMusic(prompt: string) {
     console.log(`[WaveSpeed] Requesting Lyria music: prompt='${prompt}'`);
-    return this.submit("/api/v3/google/lyria-3-clip/music", { prompt });
+    return this.route("google/lyria-3-clip/music", { prompt });
   }
 
   /**
@@ -164,6 +224,9 @@ export class WavespeedClient {
     intervalMs = 5000,
     timeoutMs = 600000
   ): Promise<string[]> {
+    if (isRenderfulUrl(resultUrl)) {
+      return pollRenderful(resultUrl, intervalMs, timeoutMs);
+    }
     const startTime = Date.now();
     console.log(`[WaveSpeed] Polling prediction result at ${resultUrl}...`);
 

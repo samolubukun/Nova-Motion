@@ -14,6 +14,8 @@
  * the finished video (clips + kinetic captions + voiceover + music).
  */
 import * as fs from "fs";
+import { fetchArrayBuffer } from "./http";
+import { chatCompletion } from "./llm";
 import * as path from "path";
 import { v4 as uuidv4 } from "uuid";
 import { WavespeedClient } from "./wavespeed";
@@ -80,46 +82,26 @@ function extractJson(text: string): string {
 
 // === 1. LLM narrative beat map ===
 async function callBeatMapLLM(input: VoxVideoInput): Promise<VoxBeatMap> {
-  const apiKey = process.env.WAVESPEED_API_KEY || process.env.OPENAI_API_KEY;
-  if (!apiKey) throw new Error("A WAVESPEED_API_KEY or OPENAI_API_KEY is required");
-
   const targetDurationSeconds = input.targetDurationSeconds || 30;
-  const response = await fetch(LLM_URL, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: LLM_MODEL(),
-      temperature: 0.7,
-      response_format: { type: "json_object" },
-      messages: [
-        {
-          role: "system",
-          content: buildVoxSystemPrompt(
+  const content = await chatCompletion({
+    url: LLM_URL,
+    model: LLM_MODEL(),
+    temperature: 0.7,
+    json: true,
+    system: buildVoxSystemPrompt(
             targetDurationSeconds,
             input.arc,
             input.theme,
             input.language || "English",
             input.tone || "natural"
           ),
-        },
-        {
-          role: "user",
-          content: JSON.stringify({
+    user: JSON.stringify({
             topic: input.prompt,
             title: input.title || "",
             theme: input.theme || DEFAULT_VOX_THEME,
             sceneCount: input.sceneCount,
           }),
-        },
-      ],
-    }),
-    signal: AbortSignal.timeout(120000),
   });
-
-  if (!response.ok) throw new Error(`LLM error ${response.status}: ${await response.text()}`);
-  const data = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
-  const content = data.choices?.[0]?.message?.content;
-  if (!content) throw new Error("LLM returned an empty beat map");
   const parsed = JSON.parse(extractJson(content)) as VoxBeatMap;
   if (!Array.isArray(parsed.beats) || parsed.beats.length === 0) {
     throw new Error("LLM returned an invalid beat map");
@@ -185,7 +167,7 @@ async function generatePoster(
   if (!posterUrl) throw new Error(`Poster generation returned no output for beat ${index + 1}`);
 
   // Persist the poster to shared storage so the I2V endpoint can fetch it.
-  const imageBuffer = await (await fetch(posterUrl)).arrayBuffer();
+  const imageBuffer = await fetchArrayBuffer(posterUrl);
   const filename = `${jobId}-poster-${index}.jpg`;
   return uploadAsset(Buffer.from(imageBuffer), filename, "image/jpeg");
 }

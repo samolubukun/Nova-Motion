@@ -23,6 +23,8 @@
  * as reference inputs instead of relying on text descriptions alone.
  */
 import * as fs from "fs";
+import { fetchArrayBuffer } from "./http";
+import { chatCompletion } from "./llm";
 import * as path from "path";
 import { v4 as uuidv4 } from "uuid";
 import { WavespeedClient } from "./wavespeed";
@@ -127,45 +129,25 @@ function resolveStyleBlock(plan: ComicStoryPlan, requested?: string): string {
 
 // === 1. Story plan (script parse → characters → shot list) ===
 async function callStoryPlanLLM(input: ComicDramaVideoInput): Promise<ComicStoryPlan> {
-  const apiKey = process.env.WAVESPEED_API_KEY || process.env.OPENAI_API_KEY;
-  if (!apiKey) throw new Error("A WAVESPEED_API_KEY or OPENAI_API_KEY is required");
-
   const targetDurationSeconds = input.targetDurationSeconds || 30;
-  const response = await fetch(LLM_URL, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: LLM_MODEL(),
-      temperature: 0.8,
-      response_format: { type: "json_object" },
-      messages: [
-        {
-          role: "system",
-          content: buildComicSystemPrompt(
+  const content = await chatCompletion({
+    url: LLM_URL,
+    model: LLM_MODEL(),
+    temperature: 0.8,
+    json: true,
+    system: buildComicSystemPrompt(
             targetDurationSeconds,
             input.language || "English",
             input.tone || "dramatic",
             input.artStyle || "auto",
             input.sceneCount
           ),
-        },
-        {
-          role: "user",
-          content: JSON.stringify({
+    user: JSON.stringify({
             story: input.prompt,
             title: input.title || "",
             shotCount: input.sceneCount,
           }),
-        },
-      ],
-    }),
-    signal: AbortSignal.timeout(120000),
   });
-
-  if (!response.ok) throw new Error(`LLM error ${response.status}: ${await response.text()}`);
-  const data = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
-  const content = data.choices?.[0]?.message?.content;
-  if (!content) throw new Error("LLM returned an empty story plan");
   const parsed = JSON.parse(extractJson(content)) as ComicStoryPlan;
   if (!Array.isArray(parsed.shots) || parsed.shots.length === 0) {
     throw new Error("LLM returned an invalid story plan");
@@ -258,7 +240,7 @@ async function generateSheet(
     const [sheetUrl] = await client.pollPrediction(resultUrl, 5000, 300000);
     if (!sheetUrl) throw new Error("no output");
     // Persist so the asset survives provider cleanup and is inspectable.
-    const buffer = await (await fetch(sheetUrl)).arrayBuffer();
+    const buffer = await fetchArrayBuffer(sheetUrl);
     await uploadAsset(Buffer.from(buffer), `${jobId}-comic-sheet-${index}-${character.name}.jpg`, "image/jpeg");
     console.log(`[ComicDrama] Character sheet "${character.name}" ready.`);
     // Keep the provider CDN URL — it doubles as a keyframe reference image.
@@ -357,7 +339,7 @@ async function generateShotClip(
   const firstPrompt = buildComicFirstFramePrompt(ctx.shot, ctx.anchors, ctx.styleBlock, ctx.previousLastFrame);
   const firstFrameUrl = await generateKeyframe(client, firstPrompt, size, ctx.sheetUrls);
 
-  const firstBuffer = await (await fetch(firstFrameUrl)).arrayBuffer();
+  const firstBuffer = await fetchArrayBuffer(firstFrameUrl);
   const persistedFirstFrame = await uploadAsset(
     Buffer.from(firstBuffer),
     `${jobId}-comic-first-${ctx.shotIndex}.jpg`,
@@ -370,7 +352,7 @@ async function generateShotClip(
   const lastPrompt = buildComicLastFramePrompt(ctx.shot, ctx.anchors, ctx.styleBlock, ctx.shot.first_frame_description);
   const lastFrameUrl = await generateKeyframe(client, lastPrompt, size, [firstFrameUrl, ...ctx.sheetUrls]);
 
-  const lastBuffer = await (await fetch(lastFrameUrl)).arrayBuffer();
+  const lastBuffer = await fetchArrayBuffer(lastFrameUrl);
   const persistedLastFrame = await uploadAsset(
     Buffer.from(lastBuffer),
     `${jobId}-comic-last-${ctx.shotIndex}.jpg`,

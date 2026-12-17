@@ -44,6 +44,7 @@ async function getBundleUrl(): Promise<string> {
 
   // Start bundling
   bundlePromise = (async () => {
+    try {
     console.log("Bundling Remotion project...");
     const startTime = Date.now();
 
@@ -60,6 +61,11 @@ async function getBundleUrl(): Promise<string> {
 
     cachedBundleUrl = bundleUrl;
     return bundleUrl;
+    } catch (err) {
+      // Don't cache a failed bundle — the next job should retry.
+      bundlePromise = null;
+      throw err;
+    }
   })();
 
   return bundlePromise;
@@ -383,7 +389,7 @@ if (job.videoType === "AgenticVideoGenerator" && job.pipeline) {
         targetDurationSeconds: pipeline.targetDurationSeconds,
         language: pipeline.language,
         tone: pipeline.tone,
-        animationStyle: pipeline.animation,
+        animationStyle: pipeline.animationStyle ?? pipeline.animation,
         aspectRatio: pipeline.aspectRatio,
         voice: pipeline.voice,
         generateAudio: pipeline.generateAudio,
@@ -444,7 +450,8 @@ if (job.videoType === "AgenticVideoGenerator" && job.pipeline) {
       onProgress: ({ progress }) => {
         // Map progress (0-1) to 20-95 range
         const mappedProgress = Math.round(20 + progress * 75);
-        updateJobStatus(job.id, { progress: mappedProgress });
+        // Never move backwards (pipelines may already have reported up to 25%)
+        updateJobStatus(job.id, { progress: Math.max(job.progress, mappedProgress) });
       },
       // Optimize for quality/speed balance
       crf: 23,

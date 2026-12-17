@@ -5,6 +5,7 @@
  * Remotion integrations rather than returning placeholder file paths.
  */
 import type { WavespeedTimelineAsset } from "./wavespeed-timeline";
+import { chatCompletion } from "./llm";
 import { getAspectRatioDimensions } from "../../shared/video-schema";
 import { WavespeedClient } from "./wavespeed";
 import {
@@ -95,29 +96,18 @@ function extractJson(text: string): string {
 }
 
 async function createScreenplay(input: AgenticVideoInput): Promise<AgenticScreenplay> {
-  const apiKey = process.env.WAVESPEED_API_KEY;
-  if (!apiKey) throw new Error("WAVESPEED_API_KEY is required for AgenticVideoGenerator");
-
-  const response = await fetch(LLM_URL, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: process.env.WAVESPEED_LLM_MODEL || "deepseek/deepseek-v4-flash",
-      temperature: 0.65,
-      response_format: { type: "json_object" },
-      messages: [
-        {
-          role: "system",
-          content: `You are an AI film production team: screenwriter, storyboard artist,
+  const content = await chatCompletion({
+    url: LLM_URL,
+    model: process.env.WAVESPEED_LLM_MODEL || "deepseek/deepseek-v4-flash",
+    temperature: 0.65,
+    json: true,
+    system: `You are an AI film production team: screenwriter, storyboard artist,
 casting director, cinematographer, and sound designer. Create a production-ready
 short video plan in JSON. Use ${input.language}, a ${input.tone} tone, and keep the
 story visually filmable. Return 2-6 scenes. Each scene must have enough visual,
 camera, and audio detail for an AI video model. Do not invent unsupported product
 claims. Return only JSON with title, story, visualStyle, characters, and scenes.`,
-        },
-        {
-          role: "user",
-          content: JSON.stringify({
+    user: JSON.stringify({
             title: input.title,
             brief: input.brief,
             targetAudience: input.targetAudience,
@@ -127,16 +117,7 @@ claims. Return only JSON with title, story, visualStyle, characters, and scenes.
             style: input.style || "cinematic, polished, natural lighting",
             characterDescription: input.characterDescription || "",
           }),
-        },
-      ],
-    }),
-    signal: AbortSignal.timeout(120000),
   });
-
-  if (!response.ok) throw new Error(`WaveSpeed LLM error ${response.status}: ${await response.text()}`);
-  const data = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
-  const content = data.choices?.[0]?.message?.content;
-  if (!content) throw new Error("WaveSpeed LLM returned an empty screenplay");
   const parsed = JSON.parse(extractJson(content)) as AgenticScreenplay;
   if (!parsed.title || !Array.isArray(parsed.scenes) || parsed.scenes.length === 0) {
     throw new Error("WaveSpeed LLM returned an invalid screenplay");

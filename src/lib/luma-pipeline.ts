@@ -11,6 +11,7 @@
  * silent video; voiceover + word captions are layered on top).
  */
 import { v4 as uuidv4 } from "uuid";
+import { chatCompletion } from "./llm";
 import * as fs from "fs";
 import * as path from "path";
 import { LumaClient } from "./luma";
@@ -111,24 +112,13 @@ function extractJson(text: string): string {
 }
 
 async function callScreenplayLLM(input: LumaVideoInput): Promise<LumaScreenplay> {
-  const apiKey = process.env.WAVESPEED_API_KEY || process.env.OPENAI_API_KEY;
-  if (!apiKey) throw new Error("A WAVESPEED_API_KEY or OPENAI_API_KEY is required");
-
-  const response = await fetch(LLM_URL, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: process.env.LUMA_LLM_MODEL || "deepseek/deepseek-v4-flash",
-      temperature: 0.6,
-      response_format: { type: "json_object" },
-      messages: [
-        {
-          role: "system",
-          content: `You are a film director and prompt engineer specializing in short-form AI video (Ray 3.2: text-to-video, image-to-video, extend-chaining). Write a production plan in JSON. Use ${input.language || "English"}, ${input.tone || "natural"} tone. Return ${input.sceneCount || "1-6"} scenes. Each scene needs: title, script (exact spoken words, empty string for silent shots), a detailed visual description, camera language (framing/movement), and transition ("extend" when it is the same continuous take continuing the prior scene, "cut" when it is a new independent shot). Keep the subject/style consistent across scenes. Return only JSON.`,
-        },
-        {
-          role: "user",
-          content: JSON.stringify({
+  const content = await chatCompletion({
+    url: LLM_URL,
+    model: process.env.LUMA_LLM_MODEL || "deepseek/deepseek-v4-flash",
+    temperature: 0.6,
+    json: true,
+    system: `You are a film director and prompt engineer specializing in short-form AI video (Ray 3.2: text-to-video, image-to-video, extend-chaining). Write a production plan in JSON. Use ${input.language || "English"}, ${input.tone || "natural"} tone. Return ${input.sceneCount || "1-6"} scenes. Each scene needs: title, script (exact spoken words, empty string for silent shots), a detailed visual description, camera language (framing/movement), and transition ("extend" when it is the same continuous take continuing the prior scene, "cut" when it is a new independent shot). Keep the subject/style consistent across scenes. Return only JSON.`,
+    user: JSON.stringify({
             useCase: input.useCase || "custom",
             prompt: input.prompt,
             title: input.title || "",
@@ -136,16 +126,7 @@ async function callScreenplayLLM(input: LumaVideoInput): Promise<LumaScreenplay>
             targetDurationSeconds: input.targetDurationSeconds || 30,
             style: input.style || "cinematic polished lighting",
           }),
-        },
-      ],
-    }),
-    signal: AbortSignal.timeout(120000),
   });
-
-  if (!response.ok) throw new Error(`LLM error ${response.status}: ${await response.text()}`);
-  const data = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
-  const content = data.choices?.[0]?.message?.content;
-  if (!content) throw new Error("LLM returned an empty screenplay");
   const parsed = JSON.parse(extractJson(content)) as LumaScreenplay;
   if (!parsed.title || !Array.isArray(parsed.scenes) || parsed.scenes.length === 0) {
     throw new Error("LLM returned an invalid screenplay");
