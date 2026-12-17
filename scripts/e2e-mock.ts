@@ -25,6 +25,7 @@ const realSetTimeout = globalThis.setTimeout;
 interface Call { provider: string; model: string; type?: string; body: Record<string, unknown> }
 const calls: Call[] = [];
 let wavespeedFails = false;
+let openaiFails = false;
 let nextId = 1;
 const jobs = new Map<string, { provider: string; model: string; type?: string }>();
 
@@ -61,9 +62,10 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit): Promis
   if (u.hostname === "cdn.mock") return new Response(new Uint8Array([1, 2, 3, 4]), { status: 200 });
   if (u.hostname === "localhost" || u.hostname === "127.0.0.1") return new Response(new Uint8Array([1]), { status: 200 });
 
-  // ---- LLM (WaveSpeed / OpenAI chat completions) ----
+  // ---- LLM (WaveSpeed / OpenAI / Gemini chat completions) ----
   if (u.pathname.endsWith("/chat/completions")) {
-    const provider = u.hostname.includes("openai") ? "openai-llm" : "wavespeed-llm";
+    const provider = u.hostname.includes("openai") ? "openai-llm" : u.hostname.includes("googleapis") ? "gemini-llm" : "wavespeed-llm";
+    if (provider === "openai-llm" && openaiFails) return new Response("down", { status: 500 });
     calls.push({ provider, model: String(body.model), body });
     if (provider === "wavespeed-llm" && wavespeedFails) return new Response("upstream down", { status: 503 });
     const system = String((body.messages as Array<{ content: string }>)[0].content);
@@ -184,7 +186,7 @@ async function runPipelines(label: string) {
 }
 
 function resetEnv(env: Record<string, string | undefined>) {
-  for (const k of ["WAVESPEED_API_KEY", "RENDERFUL_API_KEY", "OPENAI_API_KEY", "DEEPGRAM_API_KEY", "ELEVENLABS_API_KEY", "MEDIA_PROVIDER", "LLM_PROVIDER"]) delete process.env[k];
+  for (const k of ["WAVESPEED_API_KEY", "RENDERFUL_API_KEY", "OPENAI_API_KEY", "DEEPGRAM_API_KEY", "ELEVENLABS_API_KEY", "MEDIA_PROVIDER", "LLM_PROVIDER", "GEMINI_API_KEY", "GOOGLE_API_KEY"]) delete process.env[k];
   for (const [k, v] of Object.entries(env)) if (v !== undefined) process.env[k] = v;
   calls.length = 0;
 }
@@ -224,7 +226,17 @@ async function main() {
   check(text.includes("scenes"), "LLM_PROVIDER=openai routes planning to api.openai.com");
   check(calls.some((c) => c.provider === "openai-llm"), "OpenAI endpoint was called");
 
-  // 5) Webhook SSRF guard
+  // 5) Gemini alone, and OpenAI failing -> Gemini fallback
+  resetEnv({ GEMINI_API_KEY: "g-test" });
+  const gem = await chatCompletion({ system: "whiteboard", user: "x", json: true });
+  check(gem.includes("scenes") && calls.some((c) => c.provider === "gemini-llm"), "Gemini-only key routes to Gemini");
+  resetEnv({ OPENAI_API_KEY: "sk-test", GEMINI_API_KEY: "g-test" });
+  openaiFails = true;
+  const fb = await chatCompletion({ system: "whiteboard", user: "x", json: true });
+  openaiFails = false;
+  check(fb.includes("scenes") && calls.some((c) => c.provider === "gemini-llm"), "OpenAI failure falls back to Gemini");
+
+  // 6) Webhook SSRF guard
   console.log("\n=== Webhook guard ===");
   const { isSafeWebhookUrl } = await import("../render-server/queue");
   check(isSafeWebhookUrl("https://hooks.example.com/a"), "public https webhook allowed");

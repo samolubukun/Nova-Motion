@@ -464,7 +464,7 @@ Every WaveSpeed-powered mode (TextToVideo, MicroDrama, UGC, Agentic, Vox, Zack D
 | Both | WaveSpeed is tried first; if it rejects or fails a request, Renderful takes over (and vice versa with `MEDIA_PROVIDER=renderful`). |
 
 * **Pipelines always address models by their WaveSpeed id**; `src/lib/renderful.ts` maps them to Renderful model ids (Seedream 4/4.5/5.0, Seedance 1.0/2.0, Veo 3.1, Grok Imagine, HappyHorse, MiniMax music in place of Lyria). Add or override entries with `RENDERFUL_MODEL_MAP`.
-* **LLM planning** (`src/lib/llm.ts`) goes through WaveSpeed's OpenAI-compatible endpoint, Renderful `text-to-text` (default model `kimi-k2.5`), or OpenAI, in that order, depending on which keys exist (`LLM_PROVIDER` pins one).
+* **LLM planning** (`src/lib/llm.ts`) goes through WaveSpeed's OpenAI-compatible endpoint, Renderful `text-to-text` (default model `kimi-k2.5`), OpenAI, or Google Gemini (`GEMINI_API_KEY`, default `gemini-2.5-flash`), in that order, depending on which keys exist; each is a fallback for the one before it (`LLM_PROVIDER` pins one first). OpenAI and Gemini work alone or together.
 * **Not available on Renderful**: Lyria music, SAM3 video segmentation, InfiniteTalk / lipsync-2 (agentic + UGC lip-sync), Grok / HappyHorse image-to-video. Those steps need a WaveSpeed key; where they are optional the pipeline continues without them.
 * Renderful requires public URLs for media inputs (no base64 or uploads), so set `RENDER_SERVER_BASE_URL` to a public address or configure Spaces/R2 storage.
 * The Renderful docs don't publish per-model request schemas, so the request translation is best effort: verify with one real call per mode. If a model string is rejected, switch `RENDERFUL_MODEL_STYLE` (`short` ↔ `slug`).

@@ -5,14 +5,17 @@
  *   1. WaveSpeed  — OpenAI-compatible chat endpoint (needs WAVESPEED_API_KEY)
  *   2. Renderful  — unified `text-to-text` generation (needs RENDERFUL_API_KEY)
  *   3. OpenAI     — api.openai.com chat completions (needs OPENAI_API_KEY)
+ *   4. Gemini     — Google's OpenAI-compatible endpoint (needs GEMINI_API_KEY)
  *
- * Set LLM_PROVIDER=wavespeed|renderful|openai to pin one. Each configured
+ * Set LLM_PROVIDER=wavespeed|renderful|openai|gemini to pin one. Each configured
  * provider is a fallback for the one before it.
  */
 import { hasRenderfulKey, renderfulChat } from "./renderful";
 
 export const WAVESPEED_LLM_URL = "https://llm.wavespeed.ai/v1/chat/completions";
 const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
+const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+const geminiKey = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
 
 export interface ChatOptions {
   system: string;
@@ -27,7 +30,7 @@ export interface ChatOptions {
   model?: string;
 }
 
-type ProviderName = "wavespeed" | "renderful" | "openai";
+type ProviderName = "wavespeed" | "renderful" | "openai" | "gemini";
 
 export function llmProviders(): ProviderName[] {
   const pinned = process.env.LLM_PROVIDER as ProviderName | "auto" | undefined;
@@ -35,6 +38,7 @@ export function llmProviders(): ProviderName[] {
   if (process.env.WAVESPEED_API_KEY) available.push("wavespeed");
   if (hasRenderfulKey()) available.push("renderful");
   if (process.env.OPENAI_API_KEY) available.push("openai");
+  if (geminiKey()) available.push("gemini");
   if (pinned && pinned !== "auto") {
     return available.includes(pinned) ? [pinned, ...available.filter((p) => p !== pinned)] : available;
   }
@@ -80,7 +84,7 @@ export async function chatCompletion(opts: ChatOptions): Promise<string> {
   const providers = llmProviders();
   if (!providers.length) {
     throw new Error(
-      "No LLM provider configured: set WAVESPEED_API_KEY, RENDERFUL_API_KEY or OPENAI_API_KEY."
+      "No LLM provider configured: set WAVESPEED_API_KEY, RENDERFUL_API_KEY, OPENAI_API_KEY or GEMINI_API_KEY."
     );
   }
   let lastErr: unknown;
@@ -101,6 +105,14 @@ export async function chatCompletion(opts: ChatOptions): Promise<string> {
           temperature: opts.temperature,
           timeoutMs: opts.timeoutMs,
         });
+      }
+      if (provider === "gemini") {
+        return await openAiStyle(
+          GEMINI_URL,
+          geminiKey() as string,
+          process.env.GEMINI_LLM_MODEL || "gemini-2.5-flash",
+          opts
+        );
       }
       return await openAiStyle(
         OPENAI_URL,
