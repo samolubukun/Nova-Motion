@@ -17,11 +17,14 @@ This guide walks you through the setup, how to test a mode end to end, and how t
 
 These are the areas that move the project forward, roughly in order of importance.
 
-### 1. Verify and fix the untested modes (highest priority)
+### 1. Validate the pipelines and Studio models (highest priority)
 
-Only four modes are confirmed working today: **AI Storyboard**, **Text to Video**, **Stock Video**, and **Stock Image**. The rest need to be confirmed against the live APIs and fixed where they break: **Vox**, **UGC**, **Motion Graphics**, **MicroDrama**, **Agentic Video**, **Luma**, and the typography slide modes.
+Everything has passed offline checks (`npm run test:all`), but none of it has been confirmed against the live WaveSpeed and Renderful APIs. Each validation is a separate issue so you can claim just one:
 
-Each verification is: run the mode end to end, confirm the output, and either report a clean pass or fix what broke. Verification PRs are the single most valuable contribution right now.
+- **Pipelines:** one issue per mode, labelled [`pipeline`](https://github.com/samolubukun/Nova-Motion/labels/pipeline).
+- **Studio models:** one issue per tool (Video, Edit Video, Image, Audio, Lipsync), with a checkbox per model, labelled [`studio-model`](https://github.com/samolubukun/Nova-Motion/labels/studio-model).
+
+All of them carry the [`validation`](https://github.com/samolubukun/Nova-Motion/labels/validation) label. Comment on the issue to claim it, run it end to end with the cheapest settings, then report a pass or fail, or open a PR with the fix. Live runs spend real provider credits. Verification PRs are the single most valuable contribution right now.
 
 ### 2. Harden the pipeline and workflow
 

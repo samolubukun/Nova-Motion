@@ -1352,6 +1352,7 @@ Polls the render queue status. Once rendering is completed, it uploads the final
 - Template marketplace for reusable scene packs
 - Cloud rendering worker pool (horizontal scaling of the render queue)
 - Streaming progress events via WebSockets
+- Live validation of every pipeline and Studio model against real providers (tracked in the open `validation` issues)
 
 ## Acknowledgements
 
@@ -1359,7 +1360,9 @@ Nova Motion builds on the work of several open projects and APIs:
 
 - [Remotion](https://remotion.dev) — React-based programmatic video rendering
 - [WaveSpeed](https://wavespeed.ai) — Seedream, Seedance, and Lyria media models
+- [Renderful](https://renderful.ai) — alternative media and LLM provider (Seedream, Seedance, Veo, Wan, Kling, MiniMax music)
 - [OpenAI](https://openai.com) — GPT-4o-mini scripting and gpt-image-2 illustrations
+- [Google Gemini](https://ai.google.dev) — optional LLM provider for script and storyboard planning
 - [ElevenLabs](https://elevenlabs.io) & [Deepgram](https://deepgram.com) — neural TTS and speech-to-text
 - [Luma](https://lumalabs.ai) — Ray 3.2 video generation
 - [Pexels](https://pexels.com) & [Pixabay](https://pixabay.com) — stock media APIs
