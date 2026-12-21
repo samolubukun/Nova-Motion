@@ -39,7 +39,7 @@ export default function LandingPage() {
       id: 'stock-video',
       title: 'Stock Video Studio',
       subtitle: 'Context-matched Pexels stock video loops, ambient music, and narration.',
-      image: '/thumbnails/stock-video.png',
+      image: '/thumbnails/stock-video.webp',
       badge: 'Pexels API',
       accentColor: 'from-amber-500 to-yellow-400',
       paramsSummary: 'Stock Clips • Voiceover • Aspect Ratio',
@@ -48,7 +48,7 @@ export default function LandingPage() {
       id: 'stock-image',
       title: 'Stock Image Studio',
       subtitle: 'Pixabay stock imagery with animated Ken Burns pan/zoom motion.',
-      image: '/thumbnails/stock-image.png',
+      image: '/thumbnails/stock-image.webp',
       badge: 'Pixabay Motion',
       accentColor: 'from-cyan-500 to-teal-400',
       paramsSummary: 'Ken Burns Motion • Pixabay Images • Voice',
@@ -57,7 +57,7 @@ export default function LandingPage() {
       id: 'ai-storyboard',
       title: 'AI Storyboard Studio',
       subtitle: 'Multi-scene narrative scripts, gpt-image-2 visual illustrations & narration.',
-      image: '/thumbnails/ai-storyboard.png',
+      image: '/thumbnails/ai-storyboard.webp',
       badge: 'GPT-4o + Image-2',
       accentColor: 'from-blue-600 to-cyan-500',
       paramsSummary: 'Multi-Scene Story • Shot Descriptions • Voice',
@@ -66,7 +66,7 @@ export default function LandingPage() {
       id: 'text-to-video',
       title: 'AI Text-to-Video Engine',
       subtitle: 'WaveSpeed Seedance B-roll generation with TTS narration.',
-      image: '/thumbnails/text-to-video-new.png',
+      image: '/thumbnails/text-to-video-new.webp',
       badge: 'Seedance AI',
       accentColor: 'from-cyan-400 to-blue-600',
       paramsSummary: 'Seedance B-Roll • Multimodal @Tags • Kinetic Captions',
@@ -75,7 +75,7 @@ export default function LandingPage() {
       id: 'microdrama',
       title: 'MicroDrama Story Engine',
       subtitle: 'Agentic screenplay, character casting, storyboard, and Seedance narrative clips.',
-      image: '/thumbnails/microdrama.png',
+      image: '/thumbnails/microdrama.webp',
       badge: 'Agentic Screenwriter',
       accentColor: 'from-amber-500 to-yellow-400',
       paramsSummary: 'Idea / Script Mode • Character Sync • Native Audio',
@@ -84,7 +84,7 @@ export default function LandingPage() {
       id: 'ugc',
       title: 'AI UGC Studio',
       subtitle: 'AI UGC ad studio with up to 7 reference images (@image1) and WaveSpeed lip-sync.',
-      image: '/thumbnails/ugc-ad.png',
+      image: '/thumbnails/ugc-ad.webp',
       badge: 'UGC Ad Studio',
       accentColor: 'from-cyan-500 to-blue-500',
       paramsSummary: 'Veo 3.1 / Seedance 2 / Grok • Lip-Sync • Avatars',
@@ -93,7 +93,7 @@ export default function LandingPage() {
       id: 'agentic-video',
       title: 'Agentic Concept-to-Video',
       subtitle: 'End-to-end campaign brief to screenplay, casting, storyboard, and export.',
-      image: '/thumbnails/agentic-video.png',
+      image: '/thumbnails/agentic-video.webp',
       badge: 'Full Campaign Agent',
       accentColor: 'from-amber-400 to-cyan-500',
       paramsSummary: 'Brief • Platform Presets • Character Casting',
@@ -102,7 +102,7 @@ export default function LandingPage() {
       id: 'luma',
       title: 'Luma AI Ray 3.2 Studio',
       subtitle: 'Unified Ray 3.2 pipeline — text-to-video, image-to-video, extend, and reframing.',
-      image: '/thumbnails/luma-ray.png',
+      image: '/thumbnails/luma-ray.webp',
       badge: 'Luma Ray 3.2',
       accentColor: 'from-cyan-400 to-amber-400',
       paramsSummary: 'T2V / I2V • Keyframes • Edit Strength • HDR',
@@ -111,7 +111,7 @@ export default function LandingPage() {
       id: 'vox-video',
       title: 'Vox Paper-Collage Studio',
       subtitle: 'Vox-style paper-collage explainer posters, Seedance motion, and TTS narration.',
-      image: '/thumbnails/vox-explainer.png',
+      image: '/thumbnails/vox-explainer.webp',
       badge: 'Paper Collage',
       accentColor: 'from-amber-500 to-yellow-300',
       paramsSummary: 'Vox Theme • Story Arc • Poster Animation',
@@ -120,7 +120,7 @@ export default function LandingPage() {
       id: 'motion-graphics',
       title: 'Motion Graphics Studio',
       subtitle: 'Dynamic motion graphics, 3D animated bar/pie/line charts, and growth metrics.',
-      image: '/thumbnails/motion-graphics.png',
+      image: '/thumbnails/motion-graphics.webp',
       badge: '3D Chart Engine',
       accentColor: 'from-blue-500 to-cyan-400',
       paramsSummary: '3D Charts • Growth Metrics • Palette Picker',
@@ -249,8 +249,8 @@ export default function LandingPage() {
               className="object-cover"
             />
           </div>
-          <span className="font-extrabold text-xl tracking-wider text-white">
-            NOVA<span className="text-gradient-gold">MOTION</span>
+          <span className="font-extrabold text-xl tracking-wider text-foreground">
+            NOVA<span className="text-accent">MOTION</span>
           </span>
         </Link>
 
@@ -277,7 +277,7 @@ export default function LandingPage() {
         <div className="lg:col-span-7 space-y-6 text-left lg:pl-16">
           <h1 className="text-2xl sm:text-4xl lg:text-[38px] xl:text-[42px] font-extrabold tracking-tight leading-tight text-white">
             <span className="block whitespace-nowrap">Bring Your Ideas To Life With</span>
-            <span className="block whitespace-nowrap text-gradient-hero">
+            <span className="block whitespace-nowrap text-primary">
               NovaMotion AI Video Engine
             </span>
           </h1>
@@ -309,7 +309,7 @@ export default function LandingPage() {
           <div className="absolute w-72 h-72 rounded-full bg-cyan-500/15 blur-[100px] animate-pulse" />
 
           {/* 3D Glass Torus Sculpture Graphic (Cyan/Amber Accent Light) */}
-          <div className="relative w-72 h-72 sm:w-80 sm:h-80 rounded-full border border-cyan-500/20 glass-panel shadow-2xl shadow-cyan-500/20 flex items-center justify-center transform hover:rotate-6 transition-transform duration-700">
+          <div className="relative w-72 h-72 sm:w-80 sm:h-80 rounded-full border border-primary/20 bg-panel shadow-2xl flex items-center justify-center transform hover:rotate-6 transition-transform duration-700">
             <div className="w-60 h-60 rounded-full border-4 border-cyan-400/30 border-t-cyan-400 border-r-amber-400 border-b-blue-500 border-l-teal-300 animate-[spin_16s_linear_infinite] shadow-inner" />
             <div className="absolute w-44 h-44 rounded-full border-2 border-amber-400/30 border-t-amber-400 border-b-cyan-400 animate-[spin_10s_linear_infinite_reverse]" />
             <div className="absolute w-28 h-28 rounded-full bg-gradient-to-tr from-cyan-600/30 via-amber-500/30 to-blue-500/30 backdrop-blur-xl border border-white/20 shadow-2xl flex items-center justify-center">
@@ -362,7 +362,7 @@ export default function LandingPage() {
                   opacity,
                   zIndex,
                 }}
-                className={`absolute w-[270px] sm:w-[320px] h-[360px] sm:h-[400px] rounded-3xl overflow-hidden border transition-all duration-500 ease-out glass-card flex flex-col justify-between p-6 group ${
+                className={`absolute w-[270px] sm:w-[320px] h-[360px] sm:h-[400px] rounded-3xl overflow-hidden border transition-all duration-500 ease-out bg-card flex flex-col justify-between p-6 group ${
                   offset === 0
                     ? 'border-cyan-500/80 shadow-2xl shadow-cyan-500/30'
                     : 'border-white/10 hover:border-white/30'
@@ -431,7 +431,7 @@ export default function LandingPage() {
           {features.map((feat, i) => {
             const Icon = feat.icon;
             return (
-              <div key={i} className="p-6 rounded-2xl bg-white/[0.03] border border-white/10 hover:border-cyan-500/40 transition-all space-y-3 glass-panel">
+              <div key={i} className="p-6 rounded-2xl bg-card border border-border hover:border-primary/40 transition-colors space-y-3">
                 <div className="p-3 w-fit rounded-xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
                   <Icon className="w-6 h-6" />
                 </div>
