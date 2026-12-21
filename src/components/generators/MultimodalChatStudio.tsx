@@ -17,6 +17,7 @@ import {
   Trash2
 } from 'lucide-react';
 import { useStudio } from '@/lib/studio-store';
+import { LiveJobPanel } from '@/components/studio-ui/live-job-panel';
 
 interface MultimodalChatStudioProps {
   modeId?: string;
@@ -143,24 +144,24 @@ export function MultimodalChatStudio({ modeId = 'text-to-video' }: MultimodalCha
   };
 
   return (
-    <div className="h-[calc(125vh-7rem)] min-h-[calc(125vh-7rem)] flex gap-6 overflow-hidden">
+    <div className="min-h-[calc(100dvh-7rem)] lg:h-[calc(100dvh-7rem)] flex flex-col lg:flex-row gap-5 overflow-hidden">
       {/* Left Chat & Multimodal Canvas Studio */}
-      <div className="flex-1 flex flex-col bg-slate-900/60 border border-white/10 rounded-3xl overflow-hidden glass-panel">
+      <div className="flex-1 min-w-0 flex flex-col bg-card border border-border rounded-2xl overflow-hidden">
         {/* Top Header */}
-        <div className="p-4 px-6 border-b border-white/10 flex items-center justify-between bg-slate-950/60">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 text-black">
-              <Zap className="w-5 h-5 fill-black" />
+        <div className="p-4 px-5 border-b border-border flex items-center justify-between gap-3 bg-panel">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="p-2 rounded-lg bg-accent text-accent-foreground shrink-0">
+              <Zap className="w-4 h-4 fill-current" />
             </div>
-            <div>
-              <h1 className="font-bold text-white text-base">
+            <div className="min-w-0">
+              <h1 className="font-heading font-semibold text-foreground text-sm truncate">
                 {modeId === 'ugc'
                   ? 'AI UGC Studio Engine'
                   : modeId === 'luma'
                   ? 'Luma AI Ray 3.2 Studio'
                   : 'AI Text-to-Video Engine'}
               </h1>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-muted-foreground truncate">
                 {modeId === 'ugc'
                   ? 'Upload reference avatars (@image1), pick model, and generate UGC ad scenes with lip-sync'
                   : modeId === 'luma'
@@ -170,22 +171,22 @@ export function MultimodalChatStudio({ modeId = 'text-to-video' }: MultimodalCha
             </div>
           </div>
 
-          <span className="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-bold font-mono">
-            videoType: {modeId === 'ugc' ? 'UGC' : modeId === 'luma' ? 'Luma' : 'TextToVideo'}
+          <span className="px-2.5 py-1 rounded-md bg-raised text-accent-ink border border-border text-[11px] font-mono shrink-0">
+            {modeId === 'ugc' ? 'UGC' : modeId === 'luma' ? 'Luma' : 'TextToVideo'}
           </span>
         </div>
 
         {/* Canvas Workspace & Attached Assets */}
-        <div className="flex-1 p-6 overflow-y-auto space-y-6">
+        <div className="flex-1 p-5 overflow-y-auto space-y-6">
           {/* Asset Dropzone / Preview Strip (Only for modes that support image attachments: ugc, luma, agentic-video) */}
           {modeId !== 'text-to-video' && (
             <>
               <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs text-slate-400">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span className="font-semibold uppercase tracking-wider text-[10px]">Attached Media Assets ({attachedImages.length})</span>
                   <button
                     onClick={() => fileInputRef.current?.click()}
-                    className="text-cyan-400 hover:text-cyan-300 font-medium flex items-center gap-1"
+                    className="text-primary hover:underline font-medium flex items-center gap-1"
                   >
                     <Paperclip className="w-3.5 h-3.5" />
                     <span>Add Image</span>
@@ -195,21 +196,21 @@ export function MultimodalChatStudio({ modeId = 'text-to-video' }: MultimodalCha
                 <div className="flex items-center gap-4 overflow-x-auto pb-2">
                   <button
                     onClick={() => fileInputRef.current?.click()}
-                    className="w-28 h-28 rounded-2xl border-2 border-dashed border-white/15 hover:border-cyan-500/50 bg-white/[0.02] hover:bg-cyan-500/5 flex flex-col items-center justify-center gap-2 text-slate-400 hover:text-cyan-300 transition-all shrink-0"
+                    className="w-28 h-28 rounded-xl border border-dashed border-border hover:border-primary/50 bg-panel hover:bg-raised flex flex-col items-center justify-center gap-2 text-muted-foreground hover:text-foreground transition-colors shrink-0"
                   >
-                    <ImageIcon className="w-6 h-6" />
-                    <span className="text-[10px] font-bold">Upload Image</span>
+                    <ImageIcon className="w-5 h-5" />
+                    <span className="text-[10px] font-medium">Upload Image</span>
                   </button>
 
                   {attachedImages.map((img, idx) => (
-                    <div key={idx} className="relative w-28 h-28 rounded-2xl overflow-hidden border border-white/15 group shrink-0 shadow-lg">
+                    <div key={idx} className="relative w-28 h-28 rounded-xl overflow-hidden border border-border group shrink-0">
                       <Image src={img} alt="Attached asset" fill className="object-cover" />
-                      <div className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-black/70 text-[9px] font-mono text-cyan-300">
+                      <div className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-black/75 text-[9px] font-mono text-primary">
                         @image{idx + 1}
                       </div>
                       <button
                         onClick={() => handleRemoveImage(idx)}
-                        className="absolute top-1 right-1 p-1 rounded-lg bg-black/80 text-rose-400 opacity-0 group-hover:opacity-100 transition-opacity"
+                        className="absolute top-1 right-1 p-1 rounded-md bg-black/80 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -229,14 +230,14 @@ export function MultimodalChatStudio({ modeId = 'text-to-video' }: MultimodalCha
               {/* Quick Tag Pill Bar */}
               {availableTags.length > 0 && (
                 <div className="space-y-2">
-                  <p className="text-[10px] uppercase font-semibold tracking-wider text-slate-400">Quick Mention Tags</p>
+                  <p className="text-[10px] uppercase font-semibold tracking-wider text-muted-foreground">Quick Mention Tags</p>
                   <div className="flex flex-wrap gap-2">
                     {availableTags.map((t) => (
                       <button
                         key={t.tag}
                         type="button"
                         onClick={() => handleInsertTag(t.tag)}
-                        className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-amber-500/20 border border-white/10 hover:border-amber-500/40 text-xs font-mono text-amber-300 transition-all"
+                        className="px-2.5 py-1 rounded-lg bg-panel hover:bg-raised border border-border text-xs font-mono text-accent-ink transition-colors"
                       >
                         {t.tag}
                       </button>
@@ -249,21 +250,21 @@ export function MultimodalChatStudio({ modeId = 'text-to-video' }: MultimodalCha
         </div>
 
         {/* Prompt Input Form */}
-        <form onSubmit={handleSendPrompt} className="p-4 border-t border-white/10 bg-slate-950/80 space-y-3">
+        <form onSubmit={handleSendPrompt} className="p-4 border-t border-border bg-panel space-y-3">
           <div className="relative">
             <textarea
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               rows={3}
               placeholder="Describe motion trajectory, reference @image1, or add scene cues..."
-              className="w-full p-4 rounded-2xl bg-slate-900 border border-white/10 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-500/60 transition-colors pr-24"
+              className="w-full p-3.5 rounded-xl bg-card border border-input text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-ring focus:ring-[3px] focus:ring-ring/30 transition-colors pr-24"
             />
 
             <div className="absolute right-3 bottom-3 flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setShowTagMenu(!showTagMenu)}
-                className="p-2 rounded-xl bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 transition-colors"
+                className="p-2 rounded-lg bg-raised text-accent-ink hover:bg-accent/15 transition-colors"
                 title="Tag references"
               >
                 <AtSign className="w-4 h-4" />
@@ -271,20 +272,22 @@ export function MultimodalChatStudio({ modeId = 'text-to-video' }: MultimodalCha
 
               <button
                 type="submit"
-                className="p-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 text-black hover:opacity-90 font-bold shadow-lg shadow-amber-500/20 transition-all"
+                className="p-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 font-semibold transition-colors"
               >
-                <Send className="w-4 h-4 fill-black" />
+                <Send className="w-4 h-4" />
               </button>
             </div>
           </div>
         </form>
       </div>
 
-      {/* Right API Controls & Inspector Panel */}
-      <div className="w-80 bg-slate-900/60 border border-white/10 rounded-3xl p-6 glass-panel space-y-6 flex flex-col justify-between overflow-y-auto">
+      {/* Right API Controls & Live Jobs Panel */}
+      <div className="w-full lg:w-[340px] shrink-0 bg-card border border-border rounded-2xl p-5 space-y-5 flex flex-col justify-between overflow-y-auto">
         <div className="space-y-5">
-          <div className="flex items-center gap-2 text-white font-bold text-sm pb-3 border-b border-white/10">
-            <Sliders className="w-4 h-4 text-amber-400" />
+          <LiveJobPanel modeId={modeId} />
+
+          <div className="flex items-center gap-2 text-foreground font-semibold text-sm pb-3 border-b border-border">
+            <Sliders className="w-4 h-4 text-primary" />
             <span>
               {modeId === 'ugc'
                 ? 'UGC Studio Controls'
@@ -296,27 +299,26 @@ export function MultimodalChatStudio({ modeId = 'text-to-video' }: MultimodalCha
             </span>
           </div>
 
-          {/* UGC Specific Controls */}
           {/* TextToVideo Engine Info */}
           {modeId === 'text-to-video' && (
-            <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 text-xs space-y-1">
-              <span className="text-slate-400 font-semibold block">AI Video Model Engine</span>
-              <span className="text-amber-300 font-bold font-mono text-xs block">ByteDance Seedance T2V (WaveSpeed)</span>
-              <p className="text-[11px] text-slate-400 pt-1">Automated prompt $\rightarrow$ script $\rightarrow$ narration $\rightarrow$ Seedance B-roll timeline.</p>
+            <div className="p-3 rounded-xl bg-panel border border-border text-xs space-y-1">
+              <span className="text-muted-foreground font-medium block">AI Video Model Engine</span>
+              <span className="text-primary font-medium font-mono text-xs block">ByteDance Seedance T2V (WaveSpeed)</span>
+              <p className="text-[11px] text-muted-foreground pt-1">Automated prompt → script → narration → Seedance B-roll timeline.</p>
             </div>
           )}
 
           {/* UGC Specific Controls */}
           {modeId === 'ugc' && (
             <>
-              <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 text-xs space-y-1">
-                <span className="text-slate-400 font-semibold block">UGC AI Video Engine</span>
+              <div className="p-3.5 rounded-2xl bg-foreground/5 border border-border text-xs space-y-1">
+                <span className="text-muted-foreground font-semibold block">UGC AI Video Engine</span>
                 <span className="text-amber-300 font-bold font-mono text-xs block">ByteDance Seedance I2V (WaveSpeed)</span>
-                <p className="text-[11px] text-slate-400 pt-1">Multimodal avatar & product image references with native lip-sync.</p>
+                <p className="text-[11px] text-muted-foreground pt-1">Multimodal avatar & product image references with native lip-sync.</p>
               </div>
 
-              <div className="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/10">
-                <span className="text-xs text-slate-300">Multi-Scene Engine</span>
+              <div className="flex items-center justify-between p-3 rounded-xl bg-foreground/5 border border-border">
+                <span className="text-xs text-foreground/80">Multi-Scene Engine</span>
                 <input
                   type="checkbox"
                   checked={multiScene}
@@ -325,8 +327,8 @@ export function MultimodalChatStudio({ modeId = 'text-to-video' }: MultimodalCha
                 />
               </div>
 
-              <div className="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/10">
-                <span className="text-xs text-slate-300">WaveSpeed Lip-Sync</span>
+              <div className="flex items-center justify-between p-3 rounded-xl bg-foreground/5 border border-border">
+                <span className="text-xs text-foreground/80">WaveSpeed Lip-Sync</span>
                 <input
                   type="checkbox"
                   checked={lipSync}
@@ -341,11 +343,11 @@ export function MultimodalChatStudio({ modeId = 'text-to-video' }: MultimodalCha
           {modeId === 'luma' && (
             <>
               <div className="space-y-1.5">
-                <label className="text-xs text-slate-400 font-semibold">Ray 3.2 Use-Case Preset</label>
+                <label className="text-xs text-muted-foreground font-semibold">Ray 3.2 Use-Case Preset</label>
                 <select
                   value={lumaUseCase}
                   onChange={(e) => setLumaUseCase(e.target.value)}
-                  className="w-full p-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                  className="w-full p-2.5 rounded-xl bg-background border border-border text-xs text-foreground focus:outline-none focus:border-amber-500"
                 >
                   <option value="custom">Custom Pipeline</option>
                   <option value="ugc_post">UGC Social Post</option>
@@ -357,11 +359,11 @@ export function MultimodalChatStudio({ modeId = 'text-to-video' }: MultimodalCha
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs text-slate-400 font-semibold">Explicit Operation</label>
+                <label className="text-xs text-muted-foreground font-semibold">Explicit Operation</label>
                 <select
                   value={lumaExplicitOperation}
                   onChange={(e) => setLumaExplicitOperation(e.target.value)}
-                  className="w-full p-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                  className="w-full p-2.5 rounded-xl bg-background border border-border text-xs text-foreground focus:outline-none focus:border-amber-500"
                 >
                   <option value="image_to_video">Image-to-Video (I2V)</option>
                   <option value="edit">Video Inpainting Edit</option>
@@ -371,11 +373,11 @@ export function MultimodalChatStudio({ modeId = 'text-to-video' }: MultimodalCha
 
               {lumaExplicitOperation === 'edit' && (
                 <div className="space-y-1.5">
-                  <label className="text-xs text-slate-400 font-semibold">Inpainting Edit Strength</label>
+                  <label className="text-xs text-muted-foreground font-semibold">Inpainting Edit Strength</label>
                   <select
                     value={lumaEditStrength}
                     onChange={(e) => setLumaEditStrength(e.target.value)}
-                    className="w-full p-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                    className="w-full p-2.5 rounded-xl bg-background border border-border text-xs text-foreground focus:outline-none focus:border-amber-500"
                   >
                     <option value="adhere_1">Strict Adherence (1)</option>
                     <option value="adhere_2">Balanced Adherence (2)</option>
@@ -386,11 +388,11 @@ export function MultimodalChatStudio({ modeId = 'text-to-video' }: MultimodalCha
               )}
 
               <div className="space-y-1.5">
-                <label className="text-xs text-slate-400 font-semibold">Resolution Output</label>
+                <label className="text-xs text-muted-foreground font-semibold">Resolution Output</label>
                 <select
                   value={lumaResolution}
                   onChange={(e) => setLumaResolution(e.target.value)}
-                  className="w-full p-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                  className="w-full p-2.5 rounded-xl bg-background border border-border text-xs text-foreground focus:outline-none focus:border-amber-500"
                 >
                   <option value="720p">720p HD</option>
                   <option value="1080p">1080p Full HD</option>
@@ -398,8 +400,8 @@ export function MultimodalChatStudio({ modeId = 'text-to-video' }: MultimodalCha
                 </select>
               </div>
 
-              <div className="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/10">
-                <span className="text-xs text-slate-300">HDR Color Grade</span>
+              <div className="flex items-center justify-between p-3 rounded-xl bg-foreground/5 border border-border">
+                <span className="text-xs text-foreground/80">HDR Color Grade</span>
                 <input
                   type="checkbox"
                   checked={hdr}
@@ -414,11 +416,11 @@ export function MultimodalChatStudio({ modeId = 'text-to-video' }: MultimodalCha
           {modeId === 'agentic-video' && (
             <>
               <div className="space-y-1.5">
-                <label className="text-xs text-slate-400 font-semibold">Campaign Platform Preset</label>
+                <label className="text-xs text-muted-foreground font-semibold">Campaign Platform Preset</label>
                 <select
                   value={agenticPlatform}
                   onChange={(e) => setAgenticPlatform(e.target.value)}
-                  className="w-full p-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                  className="w-full p-2.5 rounded-xl bg-background border border-border text-xs text-foreground focus:outline-none focus:border-amber-500"
                 >
                   <option value="standard">Standard HD Video</option>
                   <option value="youtube">YouTube Mainstream</option>
@@ -429,11 +431,11 @@ export function MultimodalChatStudio({ modeId = 'text-to-video' }: MultimodalCha
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs text-slate-400 font-semibold">Video Generation Engine</label>
+                <label className="text-xs text-muted-foreground font-semibold">Video Generation Engine</label>
                 <select
                   value={agenticModel}
                   onChange={(e) => setAgenticModel(e.target.value)}
-                  className="w-full p-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                  className="w-full p-2.5 rounded-xl bg-background border border-border text-xs text-foreground focus:outline-none focus:border-amber-500"
                 >
                   <option value="seedanceStandard">Seedance Standard</option>
                   <option value="veoFastReference">Veo Fast Reference</option>
@@ -442,29 +444,29 @@ export function MultimodalChatStudio({ modeId = 'text-to-video' }: MultimodalCha
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs text-slate-400 font-semibold">Target Audience</label>
+                <label className="text-xs text-muted-foreground font-semibold">Target Audience</label>
                 <input
                   type="text"
                   value={targetAudience}
                   onChange={(e) => setTargetAudience(e.target.value)}
                   placeholder="e.g. Gen Z tech enthusiasts"
-                  className="w-full p-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                  className="w-full p-2.5 rounded-xl bg-background border border-border text-xs text-foreground focus:outline-none focus:border-amber-500"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs text-slate-400 font-semibold">Character Casting Description</label>
+                <label className="text-xs text-muted-foreground font-semibold">Character Casting Description</label>
                 <input
                   type="text"
                   value={characterDescription}
                   onChange={(e) => setCharacterDescription(e.target.value)}
                   placeholder="e.g. 28yo confident tech founder"
-                  className="w-full p-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                  className="w-full p-2.5 rounded-xl bg-background border border-border text-xs text-foreground focus:outline-none focus:border-amber-500"
                 />
               </div>
 
-              <div className="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/10">
-                <span className="text-xs text-slate-300">InfiniteTalk Lip-Sync</span>
+              <div className="flex items-center justify-between p-3 rounded-xl bg-foreground/5 border border-border">
+                <span className="text-xs text-foreground/80">InfiniteTalk Lip-Sync</span>
                 <input
                   type="checkbox"
                   checked={lipSync}
@@ -480,7 +482,7 @@ export function MultimodalChatStudio({ modeId = 'text-to-video' }: MultimodalCha
             <>
               <div className="space-y-2">
                 <div className="flex justify-between text-xs">
-                  <span className="text-slate-400 font-semibold">Motion Intensity</span>
+                  <span className="text-muted-foreground font-semibold">Motion Intensity</span>
                   <span className="text-amber-400 font-mono font-bold">{motionIntensity}%</span>
                 </div>
                 <input
@@ -494,11 +496,11 @@ export function MultimodalChatStudio({ modeId = 'text-to-video' }: MultimodalCha
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs text-slate-400 font-semibold">Camera Trajectory</label>
+                <label className="text-xs text-muted-foreground font-semibold">Camera Trajectory</label>
                 <select
                   value={cameraAngle}
                   onChange={(e) => setCameraAngle(e.target.value)}
-                  className="w-full p-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                  className="w-full p-2.5 rounded-xl bg-background border border-border text-xs text-foreground focus:outline-none focus:border-amber-500"
                 >
                   <option value="Dynamic Zoom">Dynamic Zoom</option>
                   <option value="Wave Undulation">Wave Undulation</option>
@@ -509,12 +511,12 @@ export function MultimodalChatStudio({ modeId = 'text-to-video' }: MultimodalCha
           )}
 
           {/* Common Aspect Ratio & Voice Pickers */}
-          <div className="space-y-1.5 pt-2 border-t border-white/10">
-            <label className="text-xs text-slate-400 font-semibold">Aspect Ratio</label>
+          <div className="space-y-1.5 pt-2 border-t border-border">
+            <label className="text-xs text-muted-foreground font-semibold">Aspect Ratio</label>
             <select
               value={aspectRatio}
               onChange={(e) => setAspectRatio(e.target.value)}
-              className="w-full p-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+              className="w-full p-2.5 rounded-xl bg-background border border-border text-xs text-foreground focus:outline-none focus:border-amber-500"
             >
               <option value="9:16">9:16 Portrait (Reels / TikTok)</option>
               <option value="16:9">16:9 Landscape (YouTube)</option>
@@ -523,11 +525,11 @@ export function MultimodalChatStudio({ modeId = 'text-to-video' }: MultimodalCha
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs text-slate-400 font-semibold">Voiceover Audio Voice</label>
+            <label className="text-xs text-muted-foreground font-semibold">Voiceover Audio Voice</label>
             <select
               value={voice}
               onChange={(e) => setVoice(e.target.value)}
-              className="w-full p-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+              className="w-full p-2.5 rounded-xl bg-background border border-border text-xs text-foreground focus:outline-none focus:border-amber-500"
             >
               <option value="EXAVITQu4vr4xnSDxMaL">Bella (Soft &amp; Warm Female)</option>
               <option value="ErXwobaYiN019PkySvjV">Antoni (Engaging Male)</option>
