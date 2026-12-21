@@ -1,3 +1,5 @@
+import { fetchArrayBuffer } from "./http";
+import { studioRenderfulMap } from "./catalog/renderful-map";
 /**
  * Renderful (https://renderful.ai) API client.
  *
@@ -37,6 +39,8 @@ export type RenderfulType =
   | "text-to-video"
   | "image-to-video"
   | "video-to-video"
+  | "reference-to-video"
+  | "text-to-audio"
   | "text-to-music"
   | "text-to-text";
 
@@ -103,7 +107,12 @@ function loadOverrides(): Record<string, RenderfulTarget> {
 
 /** Resolve a WaveSpeed model id to a Renderful target, or null if unsupported. */
 export function mapModelToRenderful(wavespeedModelId: string): RenderfulTarget | null {
-  return loadOverrides()[wavespeedModelId] || MODEL_MAP[wavespeedModelId] || null;
+  return (
+    loadOverrides()[wavespeedModelId] ||
+    MODEL_MAP[wavespeedModelId] ||
+    studioRenderfulMap()[wavespeedModelId] ||
+    null
+  );
 }
 
 const KNOWN_RATIOS: Array<[string, number]> = [
@@ -136,6 +145,16 @@ export function toRenderfulBody(
 ): Record<string, unknown> {
   const body: Record<string, unknown> = { type };
   if (typeof payload.prompt === "string") body.prompt = payload.prompt;
+  // Text-to-speech: WaveSpeed sends `text` + `voice_id`. Renderful's TTS voice
+  // parameter name is not published, so `voice` is a best-effort guess; the
+  // provider's error text is surfaced if it differs.
+  if (typeof payload.text === "string" && body.prompt === undefined) body.prompt = payload.text;
+  if (typeof payload.voice_id === "string") body.voice = payload.voice_id;
+  // Multi-reference video input (Seedance/Wan reference-to-video, video edit).
+  if (Array.isArray(payload.reference_images)) {
+    const refs = (payload.reference_images as unknown[]).filter((u): u is string => typeof u === "string");
+    if (refs.length) body.images = refs;
+  }
 
   const images = Array.isArray(payload.images)
     ? (payload.images as unknown[]).filter((u): u is string => typeof u === "string")
@@ -416,6 +435,13 @@ export async function renderfulChat(opts: {
       : first && typeof first === "object"
         ? String((first as Record<string, unknown>).text ?? (first as Record<string, unknown>).content ?? "")
         : "";
-  if (!text.trim()) throw new Error("Renderful text-to-text returned empty content.");
-  return text;
+  // Renderful documents that text-to-text output "points to a generated text
+  // artifact URL", so fetch the artifact when the output is a bare URL.
+  let resolved = text.trim();
+  if (/^https?:\/\/\S+$/.test(resolved)) {
+    const buf = await fetchArrayBuffer(resolved, 30000);
+    resolved = Buffer.from(buf).toString("utf8").trim();
+  }
+  if (!resolved) throw new Error("Renderful text-to-text returned empty content.");
+  return resolved;
 }

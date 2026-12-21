@@ -220,6 +220,120 @@ export class WavespeedClient {
   }
 
   /**
+   * Studio operation: generate video (t2v / i2v / r2v) using exact WaveSpeed bodies.
+   */
+  async generateVideo(opts: {
+    modelId: string;
+    prompt: string;
+    duration?: number;
+    aspectRatio?: string;
+    resolution?: string;
+    audio?: boolean;
+    image?: string;
+    endImage?: string;
+    references?: string[];
+    referenceVideos?: string[];
+  }) {
+    const payload: Record<string, unknown> = {
+      prompt: opts.prompt,
+    };
+    if (opts.aspectRatio) payload.aspect_ratio = opts.aspectRatio;
+    if (opts.resolution) payload.resolution = opts.resolution;
+    if (typeof opts.duration === "number") payload.duration = opts.duration;
+    if (typeof opts.audio === "boolean") payload.generate_audio = opts.audio;
+    if (opts.image) payload.image = opts.image;
+    if (opts.endImage) payload.last_image = opts.endImage;
+    if (opts.references && opts.references.length > 0) {
+      payload.reference_images = opts.references;
+    }
+    if (opts.referenceVideos && opts.referenceVideos.length > 0) {
+      payload.reference_videos = opts.referenceVideos;
+    }
+    console.log(
+      `[WaveSpeed] generateVideo ${opts.modelId}: ${JSON.stringify(payload).slice(0, 240)}`
+    );
+    return this.route(opts.modelId, payload);
+  }
+
+  /**
+   * Studio operation: edit video (motion transfer / object swap).
+   */
+  async editVideo(opts: {
+    modelId: string;
+    prompt: string;
+    video: string;
+    references?: string[];
+    resolution?: string;
+    generateAudio?: boolean;
+  }) {
+    const payload: Record<string, unknown> = {
+      prompt: opts.prompt,
+      video: opts.video,
+    };
+    if (opts.references && opts.references.length > 0) {
+      payload.reference_images = opts.references;
+    }
+    if (opts.resolution) payload.resolution = opts.resolution;
+    if (typeof opts.generateAudio === "boolean") {
+      payload.generate_audio = opts.generateAudio;
+    }
+    console.log(
+      `[WaveSpeed] editVideo ${opts.modelId}: ${JSON.stringify(payload).slice(0, 240)}`
+    );
+    return this.route(opts.modelId, payload);
+  }
+
+  /**
+   * Studio operation: generate or edit image.
+   */
+  async generateImage(opts: {
+    modelId: string;
+    prompt: string;
+    aspectRatio?: string;
+    size?: string;
+    references?: string[];
+  }) {
+    const payload: Record<string, unknown> = {
+      prompt: opts.prompt,
+    };
+    if (opts.size) payload.size = opts.size;
+    else if (opts.aspectRatio) payload.aspect_ratio = opts.aspectRatio;
+    if (opts.references && opts.references.length > 0) {
+      if (opts.modelId.includes("flux-kontext")) {
+        payload.image = opts.references[0];
+      } else {
+        payload.images = opts.references;
+      }
+    }
+    console.log(
+      `[WaveSpeed] generateImage ${opts.modelId}: ${JSON.stringify(payload).slice(0, 240)}`
+    );
+    return this.route(opts.modelId, payload);
+  }
+
+  /**
+   * Studio operation: text-to-speech (ElevenLabs v4 / MiniMax Speech).
+   */
+  async speak(opts: {
+    modelId: string;
+    text: string;
+    voiceId: string;
+    stability?: number;
+    similarity?: number;
+  }) {
+    const payload: Record<string, unknown> = {
+      text: opts.text,
+      voice_id: opts.voiceId,
+    };
+    if (typeof opts.stability === "number") payload.stability = opts.stability;
+    if (typeof opts.similarity === "number") payload.similarity = opts.similarity;
+    console.log(
+      `[WaveSpeed] speak ${opts.modelId}: voice_id=${opts.voiceId}, chars=${opts.text.length}`
+    );
+    return this.route(opts.modelId, payload);
+  }
+
+  /**
    * Trigger WaveSpeed Lyria background music generation.
    */
   async triggerMusic(prompt: string) {

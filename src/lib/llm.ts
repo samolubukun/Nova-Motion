@@ -17,9 +17,15 @@ const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
 const geminiKey = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
 
+export type ChatContentPart =
+  | { type: "text"; text: string }
+  | { type: "image_url"; image_url: { url: string } };
+
 export interface ChatOptions {
   system: string;
   user: string;
+  /** Optional image URLs forwarded as image_url content parts to vision-capable providers. */
+  images?: string[];
   temperature?: number;
   /** Ask for a JSON object (response_format json_object where supported). */
   json?: boolean;
@@ -51,6 +57,17 @@ async function openAiStyle(
   model: string,
   opts: ChatOptions
 ): Promise<string> {
+  const userContent: string | ChatContentPart[] =
+    opts.images && opts.images.length > 0
+      ? [
+          { type: "text", text: opts.user },
+          ...opts.images.map((imageUrl) => ({
+            type: "image_url" as const,
+            image_url: { url: imageUrl },
+          })),
+        ]
+      : opts.user;
+
   const send = async (withJson: boolean) =>
     fetch(url, {
       method: "POST",
@@ -61,7 +78,7 @@ async function openAiStyle(
         ...(withJson ? { response_format: { type: "json_object" } } : {}),
         messages: [
           { role: "system", content: opts.system },
-          { role: "user", content: opts.user },
+          { role: "user", content: userContent },
         ],
       }),
       signal: AbortSignal.timeout(opts.timeoutMs ?? 120000),
@@ -126,6 +143,38 @@ export async function chatCompletion(opts: ChatOptions): Promise<string> {
     }
   }
   throw lastErr instanceof Error ? lastErr : new Error("All LLM providers failed");
+}
+
+/**
+ * Fail-soft director helper used by studio runners (Cinema, Marketing, Edit, Video).
+ * Never throws: logs the error and returns `fallback` so a prompt-writer failure
+ * never aborts or double-bills a generation.
+ */
+export async function directorText(opts: {
+  system: string;
+  user: string;
+  images?: string[];
+  fallback: string;
+  temperature?: number;
+  timeoutMs?: number;
+}): Promise<string> {
+  try {
+    const out = await chatCompletion({
+      system: opts.system,
+      user: opts.user,
+      images: opts.images,
+      temperature: opts.temperature ?? 0.6,
+      timeoutMs: opts.timeoutMs ?? 30000,
+    });
+    const trimmed = out.trim();
+    return trimmed.length > 0 ? trimmed : opts.fallback;
+  } catch (err) {
+    console.warn(
+      "[Director] Falling back to template prompt:",
+      err instanceof Error ? err.message : err
+    );
+    return opts.fallback;
+  }
 }
 
 /**
