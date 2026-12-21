@@ -5,7 +5,7 @@
 <h1 align="center">Nova Motion</h1>
 
 <p align="center">
-  <em>One prompt. One pipeline. Scripted, generated, narrated, and rendered into a finished, platform-ready video.</em>
+  <em>One prompt. One pipeline. Or direct it shot by shot in the studio. Scripted, generated, narrated, and rendered into a finished, platform-ready video.</em>
 </p>
 
 <p align="center">
@@ -37,6 +37,8 @@
 Nova Motion is an end-to-end AI video generation engine designed to transform simple text prompts and concepts into production-grade, platform-ready videos. Built on Next.js, Remotion, and an asynchronous Express render pipeline, Nova Motion orchestrates story writing, visual generation, voiceover synthesis, kinetic captioning, and final video rendering into one continuous automated workflow.
 
 The platform provides a suite of creation engines tailored for distinct video formats, including AI storyboards, stock footage shorts, typography slides, 3D motion graphics, text-to-video B-rolls, micro drama narratives, UGC video ads, concept-to-video campaigns, Luma Ray 3.2 cinematic clips, Vox-style paper-collage explainers, Zack D Films-style 3D curiosity shorts, AI comic / anime drama episodes, stickman explainers, and whiteboard-style drawing explainers.
+
+Alongside the pipelines, Nova Motion ships a full creative **Studio**: a sidebar workspace with Video, Edit Video, Image and Audio tools, Cinema Studio (camera, lens and lighting rigs), Lipsync, Marketing presets, and a unified Library. Use a pipeline when you want a finished video from one prompt, or the Studio when you want to direct individual shots. Both run on the same WaveSpeed/Renderful model layer.
 
 Media assets, voiceover tracks, and final rendered MP4 videos are managed through a unified storage pipeline, with support for local disk storage as well as cloud-native object storage such as DigitalOcean Spaces and Cloudflare R2.
 
@@ -129,7 +131,109 @@ See Nova Motion in action - click a preview to watch the full video.
 
 ## Studio Preview
 
-<img src="./public/novamotiondemo.jpg" alt="Nova Motion studio interface" />
+<p align="center">
+  <img src="./public/screenshots/studio/explore.webp" alt="Nova Motion Studio, Explore" width="900" />
+</p>
+
+<table align="center">
+  <tr>
+    <td align="center">
+      <img src="./public/screenshots/studio/video.webp" alt="Video" width="440" />
+      <br />
+      <strong>Video</strong>
+    </td>
+    <td align="center">
+      <img src="./public/screenshots/studio/edit-video.webp" alt="Edit Video" width="440" />
+      <br />
+      <strong>Edit Video</strong>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="./public/screenshots/studio/image.webp" alt="Image" width="440" />
+      <br />
+      <strong>Image</strong>
+    </td>
+    <td align="center">
+      <img src="./public/screenshots/studio/audio.webp" alt="Audio" width="440" />
+      <br />
+      <strong>Audio</strong>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="./public/screenshots/studio/cinema.webp" alt="Cinema" width="440" />
+      <br />
+      <strong>Cinema</strong>
+    </td>
+    <td align="center">
+      <img src="./public/screenshots/studio/lipsync.webp" alt="Lipsync" width="440" />
+      <br />
+      <strong>Lipsync</strong>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="./public/screenshots/studio/marketing.webp" alt="Marketing" width="440" />
+      <br />
+      <strong>Marketing</strong>
+    </td>
+    <td align="center">
+      <img src="./public/screenshots/studio/library.webp" alt="Library" width="440" />
+      <br />
+      <strong>Library</strong>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="./public/screenshots/studio/pipelines.webp" alt="Pipelines" width="440" />
+      <br />
+      <strong>Pipelines</strong>
+    </td>
+    <td align="center">
+      <img src="./public/screenshots/studio/pipeline-whiteboard.webp" alt="Whiteboard pipeline" width="440" />
+      <br />
+      <strong>Whiteboard pipeline</strong>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="./public/screenshots/studio/explore-light.webp" alt="Light theme" width="440" />
+      <br />
+      <strong>Light theme</strong>
+    </td>
+    <td align="center">
+      <img src="./public/screenshots/studio/cinema-light.webp" alt="Cinema, light theme" width="440" />
+      <br />
+      <strong>Cinema, light theme</strong>
+    </td>
+  </tr>
+</table>
+
+## Studio Tools
+
+Besides the 15 one-prompt **Pipelines**, the studio has a shot-by-shot toolset. Everything runs through the same WaveSpeed/Renderful facade, so it works with either key.
+
+| Route | What it does |
+|-------|--------------|
+| `/studio` | Explore: tools, pipelines and recent work |
+| `/studio/create/video` | Text/image to video, start and end frames, camera presets |
+| `/studio/create/video/edit` | Motion transfer and object swap on an existing clip |
+| `/studio/create/image` | Generate and edit stills with reference images |
+| `/studio/create/audio` | Voiceover with ElevenLabs / MiniMax voices |
+| `/studio/cinema` | Cinema Studio: camera, lens, focal length, aperture, movement, lighting |
+| `/studio/lipsync` | Talking avatar from an image + script or audio, or lipsync on a video |
+| `/studio/marketing` | Product and marketing video presets |
+| `/studio/pipelines` | The 15 one-prompt pipelines (`/studio/pipelines/<modeId>`) |
+| `/studio/{cinema,lipsync,marketing}/generations` | Per-studio history |
+| `/studio/library` | Every studio generation and pipeline job, with search and filters |
+| `/studio/kit` | Dev-only preview of the design tokens and UI primitives |
+
+Outputs download through `/api/generations/:id/file?download`, named after the prompt. Explore deep-links preset, genre and ad-format picks into the studios (`?preset=`, `?genre=`, `?format=`).
+
+The studio ships light and dark themes. The toggle in the top bar cycles System, Light and Dark; the choice is saved in `localStorage` (`nm-theme`) and applied before first paint. All colors come from semantic tokens in `src/app/globals.css` (`:root` is light, `.dark` is dark), so new components should use tokens such as `bg-card` and `text-muted-foreground` rather than fixed colors. The legacy landing page at `/` and `/ugc` stay dark.
+
+Studio generations are served by the render server's own engine (`POST /api/generations`, `GET /api/generations/:id`), stored in SQLite (`DATA_DIR`, default `./data`) and run in a separate lane from Remotion renders (`GENERATIONS_CONCURRENCY`, default 4). Model ids, durations and prices live in `src/lib/catalog/models.ts`; models with a `renderful` id there are routed to Renderful automatically. Talking Avatar is WaveSpeed-only.
 
 ### Project Structure
 
@@ -473,6 +577,8 @@ Every WaveSpeed-powered mode (TextToVideo, MicroDrama, UGC, Agentic, Vox, Zack D
 ### Testing without API keys
 
 `npm run test:e2e` runs every WaveSpeed/Renderful pipeline (Whiteboard, Stickman, Comic Drama, Zack D, Vox, TextToVideo) against an in-process mock of WaveSpeed, Renderful, Deepgram and OpenAI — no network or credits. It covers WaveSpeed-only, Renderful-only, provider fallback, and the OpenAI LLM path, and validates the generated timelines.
+
+Other offline checks: `npm run test:payloads` (the 12 `POST /api/videos` bodies built by the generator UIs are unchanged; `-- --update` rewrites the snapshot, `-- --against-head` compares with git HEAD), `npm run test:runners` (all 7 studio runners against a fake client), and `npm run test:all` for everything. `npm run verify:models` checks the catalog ids against the live provider catalogs (needs keys).
 
 A complete reference with per-key comments and setup links lives in `.env.local.example`. Each API key unlocks the modes it documents above; without a key the corresponding mode returns an error at submission time.
 
