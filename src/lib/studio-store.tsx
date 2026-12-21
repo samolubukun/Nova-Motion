@@ -1,20 +1,30 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useMemo, useState, ReactNode } from 'react';
+import {
+  addJob,
+  clearJobs,
+  removeJob,
+  startPolling,
+  updateJob,
+  useJobs,
+} from '@/lib/jobs/store';
+import type { Job, JobStatus, PollSnapshot } from '@/lib/jobs/types';
 
 export interface RenderTask {
   id: string;
   title: string;
   mode: string;
   status: 'queued' | 'processing' | 'completed' | 'failed';
-  step: number; // 1: prompt/script, 2: asset gen, 3: timeline render, 4: final export
+  step: number;
   stepDescription: string;
-  progress: number; // 0 - 100
+  progress: number;
   createdAt: string;
   completedAt?: string;
   videoUrl?: string;
   thumbnailUrl?: string;
   prompt?: string;
+  error?: string;
   isLocalFallback?: boolean;
   params?: Record<string, any>;
 }
@@ -24,7 +34,12 @@ interface StudioContextType {
   activeTaskCount: number;
   isDrawerOpen: boolean;
   setIsDrawerOpen: (open: boolean) => void;
-  startTask: (task: Omit<RenderTask, 'id' | 'status' | 'step' | 'stepDescription' | 'progress' | 'createdAt'>) => string;
+  startTask: (
+    task: Omit<
+      RenderTask,
+      'id' | 'status' | 'step' | 'stepDescription' | 'progress' | 'createdAt'
+    >
+  ) => string;
   startVideoJob: (payload: Record<string, any>) => Promise<string>;
   cancelTask: (id: string) => void;
   clearCompleted: () => void;
@@ -33,131 +48,238 @@ interface StudioContextType {
 
 const StudioContext = createContext<StudioContextType | undefined>(undefined);
 
-const LOCAL_STORAGE_KEY = 'novamotion_render_history_v1';
+function mapServerStatus(status: unknown): JobStatus {
+  const s = typeof status === 'string' ? status.toLowerCase() : '';
+  if (s === 'completed' || s === 'complete' || s === 'done' || s === 'succeeded') {
+    return 'completed';
+  }
+  if (s === 'failed' || s === 'error' || s === 'cancelled' || s === 'canceled') {
+    return 'error';
+  }
+  if (s === 'processing' || s === 'rendering' || s === 'running' || s === 'active') {
+    return 'running';
+  }
+  return 'pending';
+}
+
+function mapJobStatusToTaskStatus(status: JobStatus): RenderTask['status'] {
+  switch (status) {
+    case 'pending':
+      return 'queued';
+    case 'running':
+      return 'processing';
+    case 'completed':
+      return 'completed';
+    case 'error':
+      return 'failed';
+  }
+}
+
+function progressToStepNumber(progress: number, status: JobStatus): number {
+  if (status === 'completed') return 4;
+  if (progress >= 80) return 4;
+  if (progress >= 55) return 3;
+  if (progress >= 25) return 2;
+  return 1;
+}
+
+function jobToRenderTask(job: Job): RenderTask {
+  const videoOutput = job.outputs.find((o) => o.contentType.startsWith('video/')) ?? job.outputs[0];
+  return {
+    id: job.id,
+    title: job.title,
+    mode: job.mode || job.kind,
+    status: mapJobStatusToTaskStatus(job.status),
+    step: progressToStepNumber(job.progress, job.status),
+    stepDescription: job.error || job.step || '',
+    progress: job.progress,
+    createdAt: new Date(job.createdAt).toISOString(),
+    completedAt: job.status === 'completed' && job.updatedAt ? new Date(job.updatedAt).toISOString() : undefined,
+    videoUrl: videoOutput?.url,
+    thumbnailUrl: job.thumbnailUrl,
+    prompt: job.prompt,
+    error: job.error,
+  };
+}
+
+async function fetchVideoJobSnapshot(jobId: string): Promise<PollSnapshot> {
+  const res = await fetch(`/api/videos/${encodeURIComponent(jobId)}`, {
+    method: 'GET',
+    cache: 'no-store',
+  });
+
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    if (res.status === 404) {
+      return {
+        status: 'error',
+        step: 'Job not found',
+        error: body?.error || 'Job not found on render server.',
+      };
+    }
+    throw new Error(body?.error || `Server returned ${res.status}`);
+  }
+
+  const data = await res.json();
+  const status = mapServerStatus(data.status);
+  const step =
+    typeof data.step === 'string' && data.step.length > 0
+      ? data.step
+      : typeof data.currentStage === 'string' && data.currentStage.length > 0
+        ? data.currentStage
+        : status === 'completed'
+          ? 'Completed'
+          : status === 'error'
+            ? 'Failed'
+            : status === 'running'
+              ? 'Rendering video...'
+              : 'Queued on render server';
+
+  const progress =
+    typeof data.progress === 'number'
+      ? Math.max(0, Math.min(100, data.progress))
+      : status === 'completed'
+        ? 100
+        : undefined;
+
+  const outputs =
+    typeof data.videoUrl === 'string' && data.videoUrl.length > 0
+      ? [{ url: data.videoUrl, contentType: 'video/mp4' }]
+      : undefined;
+
+  return {
+    status,
+    step,
+    progress,
+    outputs,
+    error: typeof data.error === 'string' ? data.error : undefined,
+  };
+}
 
 export function StudioProvider({ children }: { children: ReactNode }) {
-  const [tasks, setTasks] = useState<RenderTask[]>([]);
+  const jobs = useJobs();
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
-  // Load history from local storage on mount
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
-      if (saved) {
-        setTasks(JSON.parse(saved));
-      }
-    } catch (e) {
-      console.warn('Failed to load render history from localStorage:', e);
-    }
-  }, []);
+  const tasks = useMemo(() => jobs.map(jobToRenderTask), [jobs]);
+  const activeTaskCount = useMemo(
+    () => jobs.filter((j) => j.status === 'pending' || j.status === 'running').length,
+    [jobs]
+  );
+  const historyTasks = useMemo(
+    () => tasks.filter((t) => t.status === 'completed'),
+    [tasks]
+  );
 
-  // Save history on changes
-  useEffect(() => {
-    try {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(tasks));
-    } catch (e) {
-      console.warn('Failed to persist history to localStorage:', e);
-    }
-  }, [tasks]);
-
-  // Handle active simulation for jobs to demonstrate visual progression backlog
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setTasks((prevTasks) =>
-        prevTasks.map((task) => {
-          if (task.status !== 'processing' && task.status !== 'queued') return task;
-
-          let newProgress = task.progress + Math.floor(Math.random() * 12) + 6;
-          let newStep = task.step;
-          let newStatus: RenderTask['status'] = task.status;
-          let newStepDesc = task.stepDescription;
-
-          if (newStatus === 'queued') {
-            newStatus = 'processing';
-            newStep = 1;
-            newStepDesc = 'Analyzing prompt & scripting scene compositions...';
-            newProgress = 12;
-          } else if (newProgress >= 25 && task.step === 1) {
-            newStep = 2;
-            newStepDesc = 'Generating AI visual frames & voiceover audio assets...';
-          } else if (newProgress >= 65 && task.step === 2) {
-            newStep = 3;
-            newStepDesc = 'Composing dynamic timeline frames in Remotion Engine...';
-          } else if (newProgress >= 90 && task.step === 3) {
-            newStep = 4;
-            newStepDesc = 'Encoding final HD MP4 output stream...';
-          }
-
-          if (newProgress >= 100) {
-            newProgress = 100;
-            newStatus = 'completed';
-            newStep = 4;
-            newStepDesc = 'Render complete! Video ready.';
-          }
-
-          return {
-            ...task,
-            progress: newProgress,
-            step: newStep,
-            status: newStatus,
-            stepDescription: newStepDesc,
-            completedAt: newStatus === 'completed' ? new Date().toISOString() : task.completedAt,
-            videoUrl: task.videoUrl || (newStatus === 'completed' ? '/rendered-videos/sample-demo.mp4' : undefined),
-            thumbnailUrl: task.thumbnailUrl || (newStatus === 'completed' ? '/thumbnails/ugc-ad.png' : undefined)
-          };
-        })
-      );
-    }, 1200);
-
-    return () => clearInterval(interval);
-  }, []);
-
-  const activeTaskCount = tasks.filter((t) => t.status === 'processing' || t.status === 'queued').length;
-
-  const startTask = (taskData: Omit<RenderTask, 'id' | 'status' | 'step' | 'stepDescription' | 'progress' | 'createdAt'>) => {
+  const startTask: StudioContextType['startTask'] = (taskData) => {
     const newId = `task_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-    const newTask: RenderTask = {
-      ...taskData,
+    addJob({
       id: newId,
-      status: 'queued',
-      step: 1,
-      stepDescription: 'Submitting job request to API Gateway...',
-      progress: 5,
-      createdAt: new Date().toISOString(),
-    };
-
-    setTasks((prev) => [newTask, ...prev]);
+      kind: 'pipeline',
+      source: 'pipeline',
+      title: taskData.title,
+      mode: taskData.mode,
+      prompt: taskData.prompt,
+      thumbnailUrl: taskData.thumbnailUrl,
+      status: 'pending',
+      step: 'Submitting job request to API Gateway...',
+      progress: 0,
+      outputs: [],
+      createdAt: Date.now(),
+    });
     return newId;
   };
 
   const startVideoJob = async (payload: Record<string, any>): Promise<string> => {
-    const taskId = startTask({
-      title: `${payload.videoType || 'Video'}: ${(payload.prompt || payload.title || payload.idea || 'Pipeline Render').substring(0, 32)}...`,
+    const promptText = payload.prompt || payload.idea || payload.brief || payload.title || '';
+    const title = `${payload.videoType || 'Video'}: ${String(promptText || 'Pipeline Render').slice(0, 48)}`;
+    const thumbnailUrl = payload.images?.[0] || payload.referenceImages?.[0] || '/thumbnails/stock-video.webp';
+
+    const tempId = `local_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    addJob({
+      id: tempId,
+      kind: 'pipeline',
+      source: 'pipeline',
+      title,
       mode: payload.videoType || 'general',
-      prompt: payload.prompt || payload.idea || payload.brief,
-      thumbnailUrl: payload.images?.[0] || payload.referenceImages?.[0] || '/thumbnails/stock-video.png',
-      params: payload,
+      prompt: typeof promptText === 'string' ? promptText : undefined,
+      thumbnailUrl,
+      status: 'pending',
+      step: 'Submitting to render server...',
+      progress: 0,
+      outputs: [],
+      createdAt: Date.now(),
     });
 
     try {
-      fetch('/api/videos', {
+      const response = await fetch('/api/videos', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
-      }).catch((err) => console.warn('Dispatched POST /api/videos async:', err));
-    } catch (err) {
-      console.warn('POST /api/videos network request error:', err);
-    }
+      });
 
-    return taskId;
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok || data?.success === false) {
+        const message =
+          data?.error ||
+          (response.status === 503
+            ? 'Unable to connect to render server.'
+            : `Request failed with status ${response.status}`);
+        updateJob(tempId, {
+          status: 'error',
+          step: 'Submission failed',
+          error: message,
+        });
+        return tempId;
+      }
+
+      const serverJobId: string | undefined = data?.jobId;
+      if (!serverJobId) {
+        updateJob(tempId, {
+          status: 'error',
+          step: 'Submission failed',
+          error: 'Server did not return a job ID.',
+        });
+        return tempId;
+      }
+
+      // Replace optimistic placeholder with server job ID and start real polling.
+      removeJob(tempId);
+      addJob({
+        id: serverJobId,
+        kind: 'pipeline',
+        source: 'pipeline',
+        title,
+        mode: payload.videoType || 'general',
+        prompt: typeof promptText === 'string' ? promptText : undefined,
+        thumbnailUrl,
+        status: mapServerStatus(data.status),
+        step: 'Queued on render server',
+        progress: 0,
+        outputs: [],
+        createdAt: Date.now(),
+      });
+
+      startPolling(serverJobId, fetchVideoJobSnapshot);
+      return serverJobId;
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Network error submitting video job.';
+      updateJob(tempId, {
+        status: 'error',
+        step: 'Submission failed',
+        error: message,
+      });
+      return tempId;
+    }
   };
 
   const cancelTask = (id: string) => {
-    setTasks((prev) => prev.filter((t) => t.id !== id));
+    removeJob(id);
   };
 
   const clearCompleted = () => {
-    setTasks((prev) => prev.filter((t) => t.status === 'processing' || t.status === 'queued'));
+    clearJobs((j) => j.status === 'completed' || j.status === 'error');
   };
 
   return (
@@ -171,7 +293,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         startVideoJob,
         cancelTask,
         clearCompleted,
-        historyTasks: tasks.filter((t) => t.status === 'completed')
+        historyTasks,
       }}
     >
       {children}
