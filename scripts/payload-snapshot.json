@@ -1,0 +1,154 @@
+{
+  "src/components/generators/StandardFormGenerator.tsx :: modeId === 'microdrama' :: 'MicroDrama'": {
+    "keys": [
+      "videoType",
+      "idea",
+      "requirement",
+      "aspectRatio"
+    ],
+    "source": "{ videoType: 'MicroDrama', idea: microDramaIdea || finalPrompt, requirement: microDramaRequirement, aspectRatio, }"
+  },
+  "src/components/generators/StandardFormGenerator.tsx :: !(modeId === 'microdrama') && modeId === 'agentic-video' :: 'AgenticVideoGenerator'": {
+    "keys": [
+      "videoType",
+      "title",
+      "brief",
+      "targetAudience",
+      "platform",
+      "aspectRatio",
+      "voice"
+    ],
+    "source": "{ videoType: 'AgenticVideoGenerator', title: title || 'AI Video Campaign', brief: finalPrompt, targetAudience: targetAudience || 'General audience', platform: agenticPlatform, aspectRatio, voice, }"
+  },
+  "src/components/generators/StandardFormGenerator.tsx :: !(modeId === 'microdrama') && !(modeId === 'agentic-video') && modeId === 'vox-video' :: 'VoxVideo'": {
+    "keys": [
+      "videoType",
+      "prompt",
+      "theme",
+      "arc",
+      "aspectRatio",
+      "voice"
+    ],
+    "source": "{ videoType: 'VoxVideo', prompt: finalPrompt, theme: voxTheme, arc: voxArc, aspectRatio, voice, }"
+  },
+  "src/components/generators/StandardFormGenerator.tsx :: !(modeId === 'microdrama') && !(modeId === 'agentic-video') && !(modeId === 'vox-video') && modeId === 'zack-d' :: 'ZackDVideo'": {
+    "keys": [
+      "videoType",
+      "prompt",
+      "targetDurationSeconds",
+      "sceneCount",
+      "tone",
+      "aspectRatio",
+      "voice"
+    ],
+    "source": "{ videoType: 'ZackDVideo', prompt: finalPrompt, targetDurationSeconds: duration, sceneCount: zackDBeats, tone, aspectRatio, voice, }"
+  },
+  "src/components/generators/StandardFormGenerator.tsx :: !(modeId === 'microdrama') && !(modeId === 'agentic-video') && !(modeId === 'vox-video') && !(modeId === 'zack-d') && modeId === 'comic-drama' :: 'ComicDramaVideo'": {
+    "keys": [
+      "videoType",
+      "prompt",
+      "targetDurationSeconds",
+      "sceneCount",
+      "artStyle",
+      "tone",
+      "aspectRatio",
+      "voice"
+    ],
+    "source": "{ videoType: 'ComicDramaVideo', prompt: finalPrompt, targetDurationSeconds: duration, sceneCount: comicShots, artStyle: comicArtStyle, tone, aspectRatio, voice, }"
+  },
+  "src/components/generators/StandardFormGenerator.tsx :: !(modeId === 'microdrama') && !(modeId === 'agentic-video') && !(modeId === 'vox-video') && !(modeId === 'zack-d') && !(modeId === 'comic-drama') && modeId === 'stickman-explainer' :: 'StickmanExplainerVideo'": {
+    "keys": [
+      "videoType",
+      "prompt",
+      "targetDurationSeconds",
+      "sceneCount",
+      "animation",
+      "tone",
+      "aspectRatio",
+      "voice"
+    ],
+    "source": "{ videoType: 'StickmanExplainerVideo', prompt: finalPrompt, targetDurationSeconds: duration, sceneCount: stickmanScenes, animation: stickmanAnimation, tone, aspectRatio, voice, }"
+  },
+  "src/components/generators/StandardFormGenerator.tsx :: !(modeId === 'microdrama') && !(modeId === 'agentic-video') && !(modeId === 'vox-video') && !(modeId === 'zack-d') && !(modeId === 'comic-drama') && !(modeId === 'stickman-explainer') && modeId === 'whiteboard' :: 'WhiteboardVideo'": {
+    "keys": [
+      "videoType",
+      "prompt",
+      "targetDurationSeconds",
+      "sceneCount",
+      "animationStyle",
+      "tone",
+      "language",
+      "aspectRatio",
+      "voice",
+      "generateAudio",
+      "music"
+    ],
+    "source": "{ videoType: 'WhiteboardVideo', prompt: finalPrompt, targetDurationSeconds: duration, sceneCount: whiteboardScenes, animationStyle: whiteboardAnimationStyle, tone, language, aspectRatio, voice, generateAudio, music: true, }"
+  },
+  "src/components/generators/StandardFormGenerator.tsx :: !(modeId === 'microdrama') && !(modeId === 'agentic-video') && !(modeId === 'vox-video') && !(modeId === 'zack-d') && !(modeId === 'comic-drama') && !(modeId === 'stickman-explainer') && !(modeId === 'whiteboard') :: videoType as any": {
+    "keys": [
+      "prompt",
+      "videoType",
+      "topic",
+      "aspectRatio",
+      "durationSec",
+      "voice",
+      "style"
+    ],
+    "source": "{ prompt: finalPrompt, videoType: videoType as any, topic, aspectRatio, durationSec: duration, voice, style: { primaryColor, secondaryColor, textColor }, }"
+  },
+  "src/components/generators/MultimodalChatStudio.tsx :: modeId === 'ugc' :: 'UGC'": {
+    "keys": [
+      "prompt",
+      "videoType",
+      "model",
+      "images",
+      "aspectRatio",
+      "multiScene",
+      "voice",
+      "lipSync"
+    ],
+    "source": "{ prompt: activePrompt, videoType: 'UGC', model: ugcModel, images: attachedImages, aspectRatio, multiScene, voice, lipSync, }"
+  },
+  "src/components/generators/MultimodalChatStudio.tsx :: !(modeId === 'ugc') && modeId === 'luma' :: 'Luma'": {
+    "keys": [
+      "prompt",
+      "videoType",
+      "useCase",
+      "explicitOperation",
+      "resolution",
+      "editStrength",
+      "hdr",
+      "referenceImages",
+      "aspectRatio",
+      "voice",
+      "generateAudio"
+    ],
+    "source": "{ prompt: activePrompt, videoType: 'Luma', useCase: lumaUseCase, explicitOperation: lumaExplicitOperation, resolution: lumaResolution, editStrength: lumaExplicitOperation === 'edit' ? lumaEditStrength : undefined, hdr, referenceImages: attachedImages, aspectRatio, voice, generateAudio: true, }"
+  },
+  "src/components/generators/MultimodalChatStudio.tsx :: !(modeId === 'ugc') && !(modeId === 'luma') && modeId === 'agentic-video' :: 'AgenticVideoGenerator'": {
+    "keys": [
+      "videoType",
+      "title",
+      "brief",
+      "targetAudience",
+      "platform",
+      "videoModel",
+      "characterDescription",
+      "referenceImages",
+      "aspectRatio",
+      "voice",
+      "lipSync"
+    ],
+    "source": "{ videoType: 'AgenticVideoGenerator', title: activePrompt.substring(0, 40), brief: activePrompt, targetAudience: targetAudience || 'General Audience', platform: agenticPlatform, videoModel: agenticModel, characterDescription: characterDescription || undefined, referenceImages: attachedImages, aspectRatio, voice, lipSync, }"
+  },
+  "src/components/generators/MultimodalChatStudio.tsx :: !(modeId === 'ugc') && !(modeId === 'luma') && !(modeId === 'agentic-video') :: 'TextToVideo'": {
+    "keys": [
+      "prompt",
+      "videoType",
+      "aspectRatio",
+      "voice"
+    ],
+    "source": "{ prompt: activePrompt, videoType: 'TextToVideo', aspectRatio, voice, }"
+  }
+}

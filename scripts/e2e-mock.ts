@@ -255,6 +255,67 @@ async function main() {
   openaiFails = false;
   check(fb.includes("scenes") && calls.some((c) => c.provider === "gemini-llm"), "OpenAI failure falls back to Gemini");
 
+  // 5b) Studio operations (OpenStudio-style tools) over HTTP, per provider
+  console.log("\n=== Studio operations ===");
+  const { WavespeedClient } = await import("../src/lib/wavespeed");
+  const { directorText } = await import("../src/lib/llm");
+  const studioOps = async (c: InstanceType<typeof WavespeedClient>) => {
+    const out: Record<string, { resultUrl: string }> = {};
+    out.t2v = await c.generateVideo({ modelId: "bytedance/seedance-2.5/text-to-video", prompt: "a fox", duration: 5, aspectRatio: "16:9", resolution: "720p", audio: true, references: ["https://cdn.mock/ref.png"] });
+    out.i2v = await c.generateVideo({ modelId: "bytedance/seedance-2.5/image-to-video", prompt: "a fox", image: "https://cdn.mock/a.png", endImage: "https://cdn.mock/b.png", duration: 5, resolution: "720p" });
+    out.edit = await c.editVideo({ modelId: "bytedance/seedance-2.5/video-edit", prompt: "swap the car", video: "https://cdn.mock/clip.mp4", references: ["https://cdn.mock/car.png"], resolution: "720p" });
+    out.img = await c.generateImage({ modelId: "wavespeed-ai/flux-kontext-pro", prompt: "x", aspectRatio: "1:1", references: ["https://cdn.mock/a.png"] });
+    out.tts = await c.speak({ modelId: "elevenlabs/eleven-v4", text: "hello there", voiceId: "21m00Tcm4TlvDq8ikWAM" });
+    out.veo = await c.generateVideo({ modelId: "google/veo3.1-fast/text-to-video", prompt: "a fox", duration: 8, aspectRatio: "16:9", resolution: "720p", audio: true });
+    return out;
+  };
+
+  resetEnv({ WAVESPEED_API_KEY: "ws-test" });
+  const wsOut = await studioOps(new WavespeedClient());
+  const wsCall = (m: string) => calls.find((c) => c.provider === "wavespeed" && c.model === m);
+  check(Boolean(wsCall("bytedance/seedance-2.5/text-to-video")?.body.reference_images) && wsCall("bytedance/seedance-2.5/text-to-video")?.body.generate_audio === true, "WaveSpeed t2v sends reference_images + generate_audio");
+  check(wsCall("bytedance/seedance-2.5/image-to-video")?.body.last_image === "https://cdn.mock/b.png", "WaveSpeed i2v sends image + last_image");
+  check(wsCall("bytedance/seedance-2.5/video-edit")?.body.video === "https://cdn.mock/clip.mp4", "WaveSpeed video-edit sends `video`");
+  check(wsCall("wavespeed-ai/flux-kontext-pro")?.body.image === "https://cdn.mock/a.png", "FLUX Kontext edit sends a single `image`");
+  check(wsCall("elevenlabs/eleven-v4")?.body.voice_id === "21m00Tcm4TlvDq8ikWAM", "ElevenLabs speech sends voice_id");
+  check(Object.values(wsOut).every((o) => o.resultUrl.includes("wavespeed")), "all studio ops returned WaveSpeed result URLs");
+  const polled = await new WavespeedClient().pollPrediction(wsOut.t2v.resultUrl, 10, 5000);
+  check(polled.length === 1 && polled[0].startsWith("https://cdn.mock/"), "studio prediction polls to a stored-able URL");
+
+  resetEnv({ RENDERFUL_API_KEY: "sk_test" });
+  const rfOut = await studioOps(new WavespeedClient());
+  const rfCall = (m: string) => calls.find((c) => c.provider === "renderful" && c.model === m);
+  check(rfCall("seedance-2.0-t2v")?.type === "text-to-video", "Renderful t2v for Seedance 2.5 falls back to seedance-2.0-t2v");
+  check(Boolean(rfCall("seedance-2.0-t2v")?.body.images), "Renderful receives reference_images as images[]");
+  check(rfCall("seedance-2.5-i2v")?.type === "image-to-video" && Boolean(rfCall("seedance-2.5-i2v")?.body.end_image_url), "Renderful i2v maps to seedance-2.5-i2v with end_image_url");
+  check(rfCall("seedance-2.5-video-edit")?.type === "video-to-video" && rfCall("seedance-2.5-video-edit")?.body.video_url === "https://cdn.mock/clip.mp4", "Renderful video edit uses video_url");
+  check(rfCall("flux-kontext-pro-i2i")?.type === "image-to-image", "Renderful FLUX Kontext edit maps to flux-kontext-pro-i2i");
+  check(rfCall("eleven_v3")?.type === "text-to-audio" && rfCall("eleven_v3")?.body.prompt === "hello there", "Renderful TTS maps to eleven_v3 with the text as prompt");
+  check(rfCall("google-veo-3.1-fast")?.type === "text-to-video", "Renderful Veo 3.1 Fast maps correctly");
+  check(Object.values(rfOut).every((o) => o.resultUrl.includes("renderful")), "all studio ops returned Renderful result URLs");
+
+  // Fallback: WaveSpeed down, Renderful up
+  resetEnv({ WAVESPEED_API_KEY: "ws-test", RENDERFUL_API_KEY: "sk_test" });
+  wavespeedFails = true;
+  const fbOut = await studioOps(new WavespeedClient());
+  wavespeedFails = false;
+  check(Object.values(fbOut).every((o) => o.resultUrl.includes("renderful")), "studio ops fall back to Renderful when WaveSpeed fails");
+
+  // WaveSpeed-only models fail clearly on Renderful-only setups
+  resetEnv({ RENDERFUL_API_KEY: "sk_test" });
+  let avatarErr = "";
+  try {
+    await new WavespeedClient().triggerModel("bytedance/seedance-2.5/talking-avatar", { image: "https://cdn.mock/a.png", audio: "https://cdn.mock/a.mp3" });
+  } catch (e) { avatarErr = e instanceof Error ? e.message : String(e); }
+  check(/no Renderful equivalent/.test(avatarErr), "talking-avatar (WaveSpeed-only) gives a clear error on a Renderful-only setup");
+
+  // Director step is fail-soft: LLM down -> template fallback, never throws
+  resetEnv({ WAVESPEED_API_KEY: "ws-test" });
+  wavespeedFails = true;
+  const dt = await directorText({ system: "s", user: "u", fallback: "TEMPLATE PROMPT" });
+  wavespeedFails = false;
+  check(dt === "TEMPLATE PROMPT", "directorText returns the fallback when every LLM provider fails");
+
   // 6) Webhook SSRF guard
   console.log("\n=== Webhook guard ===");
   const { isSafeWebhookUrl } = await import("../render-server/queue");
