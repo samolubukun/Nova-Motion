@@ -74,6 +74,20 @@ Media assets, voiceover tracks, and final rendered MP4 videos are managed throug
       <span style="font-size: 14px; color: #57606a;">Local disk by default; DigitalOcean Spaces or Cloudflare R2 when configured.</span>
     </td>
   </tr>
+  <tr>
+    <td align="center" style="border: 1px solid #d0d7de; border-radius: 12px; padding: 20px 16px; background: #f6f8fa; width: 33%; vertical-align: top;">
+      <strong>Shot-by-Shot Studio</strong><br />
+      <span style="font-size: 14px; color: #57606a;">Direct individual clips in Video, Edit Video, Image, Audio, Cinema, Lipsync, and Marketing tools, with a searchable library of everything you make.</span>
+    </td>
+    <td align="center" style="border: 1px solid #d0d7de; border-radius: 12px; padding: 20px 16px; background: #f6f8fa; width: 33%; vertical-align: top;">
+      <strong>Two Providers, One Facade</strong><br />
+      <span style="font-size: 14px; color: #57606a;">Run on WaveSpeed or Renderful, or both with automatic failover, through the same model catalog.</span>
+    </td>
+    <td align="center" style="border: 1px solid #d0d7de; border-radius: 12px; padding: 20px 16px; background: #f6f8fa; width: 33%; vertical-align: top;">
+      <strong>Light &amp; Dark UI</strong><br />
+      <span style="font-size: 14px; color: #57606a;">A keyboard-friendly studio with a command palette, a live job queue, and a theme that follows your system.</span>
+    </td>
+  </tr>
 </table>
 
 ### Tech Stack
