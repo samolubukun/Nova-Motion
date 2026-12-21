@@ -3,88 +3,121 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-ink: var(--accent-ink);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
+  --color-soft: var(--soft);
+  --color-faint: var(--faint);
+  --color-subtle: var(--subtle);
+  --color-track: var(--track);
+
+  --container-page: 96rem;
+
+  --font-sans: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  --font-heading: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+}
+
 :root {
-  --radius: 0.75rem;
-  --background: #080b11;
-  --foreground: #f8fafc;
-  --card: #0f1523;
-  --card-foreground: #f8fafc;
-  --popover: #0f1523;
-  --popover-foreground: #f8fafc;
-  --primary: #0088ff;
+  --radius: 0.625rem;
+  --background: #f5f6f9;
+  --foreground: #0f1420;
+  --panel: #ffffff;
+  --card: #ffffff;
+  --card-foreground: #0f1420;
+  --popover: #ffffff;
+  --popover-foreground: #0f1420;
+  --raised: #eef0f5;
+  --primary: #1c6fdc;
   --primary-foreground: #ffffff;
-  --secondary: #1a2336;
-  --secondary-foreground: #cbd5e1;
-  --muted: #141c2e;
-  --muted-foreground: #94a3b8;
-  --accent: #ffb800;
-  --accent-foreground: #080b11;
-  --destructive: #ef4444;
-  --border: rgba(255, 255, 255, 0.08);
-  --input: rgba(255, 255, 255, 0.12);
-  --ring: #0088ff;
+  --secondary: #eef0f5;
+  --secondary-foreground: #0f1420;
+  --muted: #eef0f5;
+  --muted-foreground: #566070;
+  --soft: #566070;
+  --faint: #6b7280;
+  --subtle: #e3e7ee;
+  --track: #e3e7ee;
+  --accent: #f5b400;
+  --accent-foreground: #1a1300;
+  --destructive: #d92d20;
+  --destructive-foreground: #ffffff;
+  --border: rgb(15 23 42 / 11%);
+  --input: rgb(15 23 42 / 18%);
+  --ring: #1c6fdc;
+  --accent-ink: #8a5a00;
+  --composer-shadow: 0 12px 40px rgb(15 23 42 / 10%), 0 1px 2px rgb(15 23 42 / 6%);
+  color-scheme: light;
 }
 
-body {
-  background-color: var(--background);
-  color: var(--foreground);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-  overflow-x: hidden;
+.dark {
+  --radius: 0.625rem;
+  --background: #0a0b0f;
+  --foreground: #e7e9ee;
+  --panel: #0f1117;
+  --card: #14161c;
+  --card-foreground: #e7e9ee;
+  --popover: #14161c;
+  --popover-foreground: #e7e9ee;
+  --raised: #1c1f27;
+  --primary: #4da3ff;
+  --primary-foreground: #0a0b0f;
+  --secondary: #1c1f27;
+  --secondary-foreground: #e7e9ee;
+  --muted: #1c1f27;
+  --muted-foreground: #9aa0ab;
+  --soft: #9aa0ab;
+  --faint: #6b7280;
+  --subtle: #232732;
+  --track: #1c1f27;
+  --accent: #ffc83d;
+  --accent-foreground: #0a0b0f;
+  --destructive: #ff6b6b;
+  --destructive-foreground: #0a0b0f;
+  --border: rgb(255 255 255 / 7%);
+  --input: rgb(255 255 255 / 12%);
+  --ring: #4da3ff;
+  --accent-ink: #ffc83d;
+  --composer-shadow: 0 20px 60px rgb(0 0 0 / 55%);
+  color-scheme: dark;
 }
 
-/* Desktop 20% Zoom Out (80% Scale) for Studio Pages only */
-@media (min-width: 1024px) {
-  .studio-layout-wrapper {
-    zoom: 0.8;
+@layer base {
+  * {
+    border-color: var(--border);
   }
-}
-
-/* Glassmorphism & Cyber Styling */
-.glass-panel {
-  background: rgba(15, 21, 35, 0.7);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.glass-card {
-  background: rgba(20, 28, 46, 0.6);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.glass-card:hover {
-  background: rgba(26, 37, 58, 0.8);
-  border-color: rgba(0, 180, 255, 0.35);
-  box-shadow: 0 8px 30px rgba(0, 136, 255, 0.15);
-  transform: translateY(-2px);
-}
-
-.glow-blue {
-  box-shadow: 0 0 25px rgba(0, 136, 255, 0.3);
-}
-
-.glow-gold {
-  box-shadow: 0 0 25px rgba(255, 184, 0, 0.3);
-}
-
-.text-gradient-cyan {
-  background: linear-gradient(135deg, #00d2ff 0%, #0066ff 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.text-gradient-gold {
-  background: linear-gradient(135deg, #ffc700 0%, #ff9900 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.text-gradient-hero {
-  background: linear-gradient(135deg, #ffffff 20%, #00d2ff 60%, #ffc700 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    overflow-x: clip;
+  }
 }
 
 /* Custom Scrollbar */
@@ -94,15 +127,29 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #080b11;
+  background: var(--background);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+  background: var(--raised);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #0088ff;
+  background: var(--primary);
 }
 
+/* Hero showcase: two columns of thumbnails drifting in opposite directions. */
+@keyframes showcase-up {
+  from { transform: translateY(0); }
+  to { transform: translateY(-50%); }
+}
+@keyframes showcase-down {
+  from { transform: translateY(-50%); }
+  to { transform: translateY(0); }
+}
+.showcase-up { animation: showcase-up 60s linear infinite; }
+.showcase-down { animation: showcase-down 70s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .showcase-up, .showcase-down { animation: none; }
+}
