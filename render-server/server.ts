@@ -11,6 +11,16 @@ import { renderVideo } from "./renderer";
 import { getVideosDirectory, cleanupOldVideos, cleanupTempAssets, ensureVideosDir } from "./storage";
 import { AgenticVideoRequestSchema, RenderRequestSchema, TextToVideoRequestSchema, MicroDramaRequestSchema, UGCRequestSchema, LumaRequestSchema, VoxRequestSchema, ZackDRequestSchema, ComicDramaRequestSchema, StickmanExplainerRequestSchema, WhiteboardVideoRequestSchema } from "../shared/video-schema";
 import { listAgenticCheckpoints } from "../src/lib/agentic-checkpoints";
+import { getGenerationsRepo } from "./generations/repo";
+import { GenerationsEngine } from "./generations/engine";
+import { createGenerationsRouter } from "./generations/routes";
+import { runImageGeneration } from "./generations/runners/image";
+import { runAudioGeneration } from "./generations/runners/audio";
+import { runVideoGeneration } from "./generations/runners/video";
+import { runCinemaGeneration } from "./generations/runners/cinema";
+import { runMarketingGeneration } from "./generations/runners/marketing";
+import { runLipsyncGeneration } from "./generations/runners/lipsync";
+import { runVideoEditGeneration } from "./generations/runners/edit";
 
 const app = express();
 const PORT = process.env.RENDER_SERVER_PORT || 3001;
@@ -48,9 +58,26 @@ app.get("/health", (_req, res) => {
   res.json({
     status: "ok",
     queue: stats,
+    generations: generationsEngine.getStats(),
     timestamp: new Date().toISOString(),
   });
 });
+
+// Studio generations engine (separate concurrency lane backed by SQLite)
+const generationsRepo = getGenerationsRepo();
+const generationsEngine = new GenerationsEngine(generationsRepo);
+generationsEngine.registerRunner("image", (ctx) => runImageGeneration(ctx));
+generationsEngine.registerRunner("audio", (ctx) => runAudioGeneration(ctx));
+generationsEngine.registerRunner("video", (ctx) => runVideoGeneration(ctx));
+generationsEngine.registerRunner("video-edit", (ctx) => runVideoEditGeneration(ctx));
+generationsEngine.registerRunner("cinema", (ctx) => runCinemaGeneration(ctx));
+generationsEngine.registerRunner("lipsync", (ctx) => runLipsyncGeneration(ctx));
+generationsEngine.registerRunner("marketing", (ctx) => runMarketingGeneration(ctx));
+const reconciledGenerations = generationsEngine.boot();
+if (reconciledGenerations > 0) {
+  console.warn(`[Generations] Marked ${reconciledGenerations} interrupted job(s) as error on startup.`);
+}
+app.use("/generations", authenticate, createGenerationsRouter(generationsRepo, generationsEngine));
 
 // Submit a render job
 app.post("/render", authenticate, (req: Request, res: Response) => {

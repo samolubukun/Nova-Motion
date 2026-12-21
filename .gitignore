@@ -56,3 +56,9 @@ next-env.d.ts
 
 # OpenCode local configuration
 /opencode.json
+
+# docs
+/docs/
+
+# SQLite generations database
+/data/

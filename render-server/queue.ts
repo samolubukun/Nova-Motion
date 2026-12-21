@@ -1,5 +1,6 @@
 import { v4 as uuidv4 } from "uuid";
 import { VideoScript, VideoType, JobStatus } from "../shared/video-schema";
+import { mirrorPipelineJob } from "./generations/pipeline-mirror";
 
 export interface RenderJob {
   id: string;
@@ -128,6 +129,7 @@ export function isSafeWebhookUrl(raw: string): boolean {
 export function enqueueExistingJob(job: RenderJob): void {
   if (!jobs.has(job.id)) jobs.set(job.id, job);
   if (!pendingQueue.includes(job.id)) pendingQueue.push(job.id);
+  mirrorPipelineJob(job);
   processQueue();
 }
 
@@ -162,6 +164,7 @@ export function createJob(
 
   jobs.set(job.id, job);
   pendingQueue.push(job.id);
+  mirrorPipelineJob(job);
 
   // Try to process the queue
   processQueue();
@@ -187,6 +190,7 @@ export function updateJobStatus(
   if (!job) return;
 
   Object.assign(job, updates);
+  mirrorPipelineJob(job);
 
   // If job is done (completed or failed), clear current job, send webhook, and process next
   if (updates.status === "completed" || updates.status === "failed") {
@@ -244,6 +248,7 @@ async function processQueue() {
   currentJob = nextJobId;
   job.status = "rendering";
   job.startedAt = new Date();
+  mirrorPipelineJob(job);
 
   try {
     await onRenderStart(job);
