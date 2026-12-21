@@ -48,7 +48,7 @@ Media assets, voiceover tracks, and final rendered MP4 videos are managed throug
 <table align="center" style="border-collapse: separate; border-spacing: 12px 12px;">
   <tr>
     <td align="center" style="border: 1px solid #d0d7de; border-radius: 12px; padding: 20px 16px; background: #f6f8fa; width: 33%; vertical-align: top;">
-      <strong>17 Modes, One API</strong><br />
+      <strong>15 Pipelines, One API</strong><br />
       <span style="font-size: 14px; color: #57606a;">AI storyboards, stock shorts, typography slides, motion graphics, AI text-to-video, micro drama, UGC ads, agentic video, Luma Ray 3.2, Vox collage explainers, Zack D-style 3D curiosity shorts, comic drama episodes, stickman explainers, and whiteboard animation explainers - all behind a single endpoint.</span>
     </td>
     <td align="center" style="border: 1px solid #d0d7de; border-radius: 12px; padding: 20px 16px; background: #f6f8fa; width: 33%; vertical-align: top;">
@@ -94,15 +94,16 @@ Media assets, voiceover tracks, and final rendered MP4 videos are managed throug
 
 | Category | Technologies |
 | --- | --- |
-| Frontend | Next.js 14, React, TypeScript, Tailwind CSS, shadcn/ui |
+| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4, Radix UI primitives |
 | Video rendering | Remotion, Express.js render queue, headless Chromium |
-| LLMs | OpenAI GPT-4o-mini, WaveSpeed LLM |
-| Image generation | OpenAI gpt-image-2, WaveSpeed Seedream |
-| Video generation | WaveSpeed Seedance, Luma Ray 3.2, Veo 3.1, Grok Video, Happy Horse |
-| Music | WaveSpeed Lyria |
+| LLMs | WaveSpeed LLM, Renderful text-to-text, OpenAI GPT-4o-mini, Google Gemini (automatic fallback chain) |
+| Image generation | OpenAI gpt-image-2, Seedream (WaveSpeed or Renderful) |
+| Video generation | Seedance, HappyWan, Wan 2.7, Luma Ray 3.2, Veo 3.1, Grok Video, Happy Horse, Kling (via WaveSpeed and/or Renderful) |
+| Music | WaveSpeed Lyria, Renderful MiniMax music |
 | TTS / STT | ElevenLabs, Deepgram (Aura TTS, Nova-2 STT) |
 | Stock media | Pexels, Pixabay |
 | Storage | Local disk, DigitalOcean Spaces, Cloudflare R2 (S3-compatible) |
+| Studio database | SQLite (`node:sqlite`) inside the render server |
 
 ## Current Outputs
 
@@ -252,18 +253,25 @@ Studio generations are served by the render server's own engine (`POST /api/gene
 ### Project Structure
 
 ```text
-├── src/                     # Next.js API gateway + Remotion compositions + studio UI
-│   ├── app/                 #   API routes (POST /api/videos, GET /api/videos/:jobId, /ugc)
-│   ├── lib/                 #   Generation pipelines (vox, wavespeed, luma, ugc, ...)
-│   ├── remotion/            #   Remotion compositions (WavespeedVideo, ...)
-│   └── components/          #   Studio UI components
-├── render-server/           # Express queue rendering backend (headless Chromium)
-│   ├── server.ts            #   POST /render/* endpoints
+├── src/                     # Next.js gateway + Remotion compositions + studio UI
+│   ├── app/                 #   API routes (/api/videos, /api/generations, /api/upload),
+│   │                        #   studio pages (/studio/**), legacy landing and /ugc
+│   ├── components/          #   shell/ (sidebar, top bar, palette), studio-ui/ (composer, job cards),
+│   │                        #   tools/ (video, image, audio, cinema, ...), ui/ (primitives), generators/
+│   ├── lib/                 #   Pipelines (vox, luma, ugc, comic, ...), llm.ts, wavespeed.ts, renderful.ts
+│   │   ├── catalog/         #     Studio model catalog, presets, genres, ad formats, cost estimates
+│   │   ├── jobs/            #     Client job store for pipeline and studio jobs
+│   │   └── modes/           #     The 15 pipeline definitions
+│   └── remotion/            #   Remotion compositions
+├── render-server/           # Express backend (headless Chromium)
+│   ├── server.ts            #   POST /render/* and /api/generations endpoints
 │   ├── renderer.ts          #   Pipeline dispatch + Remotion rendering
 │   ├── queue.ts             #   Job queue state
-│   └── storage.ts           #   Local / S3 storage layer
-├── shared/                  # Shared request & response schemas
-├── public/                  # Static assets (incl. the Nova Motion logo)
+│   ├── storage.ts           #   Local / S3 storage layer
+│   └── generations/         #   Studio engine: SQLite repo, runners (video, image, audio, cinema, ...)
+├── shared/                  # Request & response schemas (videos, generations)
+├── scripts/                 # Offline test suites, payload snapshot, model verification
+├── public/                  # Static assets, thumbnails, studio art, README screenshots
 ├── .env.local.example       # Every environment variable documented
 └── package.json
 ```
@@ -538,7 +546,10 @@ RENDER_SERVER_BASE_URL=http://localhost:3001
 RENDER_SERVER_SECRET=your-secret-string
 RENDER_SERVER_PORT=3001
 RENDER_CONCURRENCY=2
-NEXT_PUBLIC_APP_URL=http://localhost:3000
+NEXT_PUBLIC_APP_URL=http://localhost:3005
+# Studio tools (optional)
+# DATA_DIR=./data
+# GENERATIONS_CONCURRENCY=4
 
 # ============ WaveSpeed model defaults (optional) ============
 WAVESPEED_VIDEO_MODEL=alibaba/happywan/text-to-video
@@ -607,6 +618,8 @@ In a new terminal:
 ```bash
 npm run dev
 ```
+
+The gateway and studio run at http://localhost:3005. Open `/studio` for the shot-by-shot tools and the pipeline launcher; `POST /api/videos` is the same API the pipelines call.
 
 ---
 
@@ -804,7 +817,7 @@ Generates a UGC ad through WaveSpeed using any of the studio models (Veo 3.1, Se
 
 ### Exact JSON Request Payloads for All Video Modes
 All requests must be sent as `POST` requests to:
-`http://localhost:3000/api/videos`
+`http://localhost:3005/api/videos`
 
 #### 1. AI Storyboard Video (`AIStoryboardVideo`)
 ```json
