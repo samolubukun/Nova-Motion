@@ -1359,6 +1359,7 @@ Polls the render queue status. Once rendering is completed, it uploads the final
 Nova Motion builds on the work of several open projects and APIs:
 
 - [Remotion](https://remotion.dev) — React-based programmatic video rendering
+- [visual-skills](https://github.com/smixs/visual-skills) by Serge Shima (CC BY 4.0) — shot-prompt rules used by Video and Cinema, condensed and reworded
 - [WaveSpeed](https://wavespeed.ai) — Seedream, Seedance, and Lyria media models
 - [Renderful](https://renderful.ai) — alternative media and LLM provider (Seedream, Seedance, Veo, Wan, Kling, MiniMax music)
 - [OpenAI](https://openai.com) — GPT-4o-mini scripting and gpt-image-2 illustrations

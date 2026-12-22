@@ -1,6 +1,7 @@
 import { getVideoModel } from "../../../src/lib/catalog/models";
 import { getPreset } from "../../../src/lib/catalog/presets";
 import { directorText } from "../../../src/lib/llm";
+import { videoPromptRules } from "../../../src/lib/prompt-craft";
 import { WavespeedClient } from "../../../src/lib/wavespeed";
 import type { VideoSettings } from "../../../shared/generation-schema";
 import type { RunnerContext, RunnerResult } from "../engine";
@@ -15,17 +16,29 @@ export async function runVideoGeneration(
   if (!model) throw new Error(`Unknown video model: ${settings.model}`);
 
   let text = settings.prompt;
+  const direction = getPreset(settings.preset)?.direction;
   if (settings.enhance) {
     ctx.reportStep("Enhancing your prompt", 10);
     text = await directorText({
-      system:
-        "You write prompts for a text-to-video model. Rewrite the user's idea as one vivid paragraph of at most 90 words: subject, action, setting, light, lens and mood. Keep every detail the user gave. Do not add camera movement. Reply with the prompt only.",
+      system: [
+        "You are a film director writing the prompt for a video model. Rewrite the user's idea as one shot prompt of at most 110 words: subject, action, setting, camera and lens, light, mood.",
+        direction
+          ? "A camera preset is appended after your text, so do not describe camera movement."
+          : "Use one camera move at most, and only if something in the scene motivates it.",
+        "Rules:",
+        videoPromptRules({
+          modelId: model.id,
+          duration: settings.duration,
+          audio: model.audio && settings.audio,
+          hasStartFrame: Boolean(settings.startFrame),
+        }),
+        "Reply with the prompt only.",
+      ].join("\n"),
       user: text,
       fallback: text,
     });
   }
 
-  const direction = getPreset(settings.preset)?.direction;
   if (direction) {
     text = `${text}\n\n${direction}`;
   }

@@ -11,6 +11,7 @@ import {
   findChoice,
 } from "../../../src/lib/catalog/studios";
 import { directorText } from "../../../src/lib/llm";
+import { videoPromptRules } from "../../../src/lib/prompt-craft";
 import { WavespeedClient } from "../../../src/lib/wavespeed";
 import type { CinemaSettings } from "../../../shared/generation-schema";
 import type { RunnerContext, RunnerResult } from "../engine";
@@ -39,8 +40,17 @@ export async function runCinemaGeneration(
 
   ctx.reportStep(CINEMA_STEPS[0] ?? "Writing the shot", 15);
   const shotPrompt = await directorText({
-    system:
-      "You are a cinematographer writing the prompt for a text-to-video model. You are given a scene and the rig chosen for it. Write one shot description of at most 110 words that stages the scene with exactly that rig: name the camera format, lens, focal length, aperture, camera movement and lighting that were chosen, and let the genre set pacing and mood. Decide yourself whatever was not chosen. Keep every detail of the scene. Reply with the shot description only.",
+    system: [
+      "You are a cinematographer writing the prompt for a text-to-video model. You are given a scene and the rig chosen for it. Write one shot description of at most 130 words that stages the scene with exactly that rig: name the camera format, lens, focal length, aperture, camera movement and lighting that were chosen, and let the genre set pacing and mood. Decide yourself whatever was not chosen, with one camera move at most.",
+      "Rules:",
+      videoPromptRules({
+        modelId: model.id,
+        duration: settings.duration,
+        audio: settings.audio,
+        hasStartFrame: Boolean(settings.startFrame),
+      }),
+      "Reply with the shot description only.",
+    ].join("\n"),
     user: `Scene: ${settings.prompt}\n\nRig:\n${directions.map((line) => `- ${line}`).join("\n")}`,
     fallback,
   });
