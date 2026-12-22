@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./public/novamotion.png" alt="Nova Motion" width="260" />
+  <img src="./public/banner.jpg" alt="Nova Motion: one prompt, one pipeline, a finished video" width="100%" />
 </p>
 
 <h1 align="center">Nova Motion</h1>
