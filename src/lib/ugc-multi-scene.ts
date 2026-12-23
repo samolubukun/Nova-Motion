@@ -24,6 +24,7 @@
  *   - Video:                   https://api.wavespeed.ai/api/v3/{model}
  */
 
+import { noteFallback } from "./job-notices";
 import * as fs from "fs";
 import { chatCompletion } from "./llm";
 import * as path from "path";
@@ -119,6 +120,7 @@ async function llmJSON<T>(systemPrompt: string, userPrompt: string, fallback: T)
     const raw = await wavespeedLLM(systemPrompt, userPrompt, 0.7, true);
     return JSON.parse(extractJSON(raw)) as T;
   } catch (err) {
+    noteFallback("The script model failed, so a simple scene split was used.");
     console.warn("[UGC Multi-Scene] LLM JSON call failed, using fallback:", err);
     return fallback;
   }
@@ -317,6 +319,7 @@ export async function generateUGCMultiSceneTimeline(
   try {
     scenes = await breakDownScenes(input.prompt, images, targetDurationSec, aspectRatio);
   } catch (err) {
+    noteFallback("Scene planning failed, so a simple split was used.");
     console.warn("[UGC Multi-Scene] Scene breakdown failed, using fallback split:", err);
     scenes = fallbackScenes(input.prompt);
   }
@@ -358,6 +361,7 @@ export async function generateUGCMultiSceneTimeline(
       sceneVoices.push({ audioUrl, words: wordTimestamps, audioEndSec, clipDurationSec });
       console.log(`[UGC Multi-Scene] Scene ${i + 1} voiceover: ${audioEndSec.toFixed(1)}s (clip ${clipDurationSec}s).`);
     } catch (err) {
+      noteFallback(`Scene ${i + 1} has no voiceover.`);
       console.warn(`[UGC Multi-Scene] TTS failed for scene ${i + 1}: ${err}`);
       sceneVoices.push({
         audioUrl: "",
@@ -417,12 +421,14 @@ export async function generateUGCMultiSceneTimeline(
             clipUrl = outputs[0];
           }
         } catch (lipErr) {
+          noteFallback(`Scene ${i + 1} is not lip-synced.`);
           console.warn(`[UGC Multi-Scene] Lip-sync failed for scene ${i + 1} (using original clip): ${lipErr}`);
         }
       }
 
       return { videoUrl: clipUrl };
     } catch (err) {
+      noteFallback(`Scene ${i + 1}: the video clip failed.`);
       console.warn(`[UGC Multi-Scene] Clip generation failed for scene ${i + 1}: ${err}`);
       return null;
     }

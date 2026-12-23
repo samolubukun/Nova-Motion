@@ -12,6 +12,7 @@
  *   ──► ZackDTimelineAsset rendered by the ZackDVideo composition (impact
  *       zooms on "zoom_impact" shots + fade/wipe/slide/circle-open cuts).
  */
+import { noteFallback } from "./job-notices";
 import * as fs from "fs";
 import { fetchArrayBuffer } from "./http";
 import { chatCompletion } from "./llm";
@@ -242,6 +243,7 @@ async function generateSheet(
     return { name: sheet.name, url: sheetUrl };
   } catch (err) {
     console.warn(`[ZackD] Sheet generation failed for "${sheet.name}": ${err}`);
+    noteFallback(`No reference sheet for ${sheet.name}; it may look inconsistent.`);
     return null;
   }
 }
@@ -306,6 +308,7 @@ export async function generateZackDVideoTimeline(
     beatMap = await callBeatMapLLM(input);
   } catch (err) {
     console.warn("[ZackD] Beat map LLM failed, using fallback myth-buster loop:", err);
+    noteFallback("The script model failed, so a generic outline was used.");
     beatMap = fallbackBeatMap(input.prompt);
   }
   const beats = beatMap.beats;
@@ -355,6 +358,7 @@ export async function generateZackDVideoTimeline(
       }
     } catch (err) {
       console.warn(`[ZackD] TTS failed for beat ${i + 1}: ${err}`);
+      noteFallback(`Beat ${i + 1} has no narration.`);
       beatVoices.push({ audioUrl: "", words: [], audioEndSec: 6 });
     }
     onProgress?.(0.18 + ((i + 1) / Math.max(1, beats.length)) * 0.12);
@@ -428,6 +432,7 @@ export async function generateZackDVideoTimeline(
         console.log(`[ZackD] Shot ${plan.globalIndex + 1}/${plannedShots.length} clip ready.`);
       } catch (err) {
         console.warn(`[ZackD] Clip generation failed for shot ${plan.globalIndex + 1}: ${err}`);
+        noteFallback(`Shot ${plan.globalIndex + 1}: animation failed, so a still is used.`);
       }
       onProgress?.(0.3 + ((i + 1) / Math.max(1, plannedShots.length)) * 0.58);
     }
@@ -448,6 +453,7 @@ export async function generateZackDVideoTimeline(
       }
     } catch (err) {
       console.warn(`[ZackD] Music generation failed (continuing without): ${err}`);
+      noteFallback("The video has no music because generation failed.");
     }
     onProgress?.(0.95);
   }

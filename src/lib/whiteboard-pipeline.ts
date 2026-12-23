@@ -11,6 +11,7 @@
  *   ──► WavespeedTimelineAsset rendered by the WavespeedVideo composition
  *       (Ken Burns stills + lower-third kinetic captions).
  */
+import { noteFallback } from "./job-notices";
 import * as fs from "fs";
 import { fetchArrayBuffer } from "./http";
 import { chatCompletion } from "./llm";
@@ -206,6 +207,7 @@ async function segmentWithSAM3Video(
     return outputs[0] || null;
   } catch (err) {
     console.warn(`[Whiteboard] SAM3 Video segmentation failed (continuing without): ${err}`);
+    noteFallback("Hand-drawing segmentation failed, so a simpler reveal is used.");
     return null;
   }
 }
@@ -267,6 +269,7 @@ export async function generateWhiteboardVideoTimeline(
     plan = await callWhiteboardPlanLLM(input);
   } catch (err) {
     console.warn("[Whiteboard] Storyboard LLM failed, using fallback structure:", err);
+    noteFallback("The script model failed, so a generic outline was used.");
     plan = fallbackStoryPlan(input.prompt.slice(0, 120));
   }
   console.log(
@@ -305,6 +308,7 @@ export async function generateWhiteboardVideoTimeline(
       }
     } catch (err) {
       console.warn(`[Whiteboard] TTS failed for scene ${i + 1}: ${err}`);
+      noteFallback(`Scene ${i + 1} has no narration.`);
       sceneVoices.push({ audioUrl: "", words: [], audioEndSec: 0 });
     }
     onProgress?.(0.06 + ((i + 1) / Math.max(1, plan.scenes.length)) * 0.14);
@@ -324,6 +328,7 @@ export async function generateWhiteboardVideoTimeline(
   sceneImageResults.forEach((r, i) => {
     if (r.status === "rejected") {
       console.warn(`[Whiteboard] Scene image failed for scene ${i + 1}: ${r.reason}`);
+      noteFallback(`Scene ${i + 1} has no artwork because generation failed.`);
     }
   });
   if (sceneImages.every((img) => !img)) {
@@ -369,6 +374,7 @@ export async function generateWhiteboardVideoTimeline(
           }
         } catch (err) {
           console.warn(`[Whiteboard] Clip generation failed for scene ${i + 1}: ${err}`);
+          noteFallback(`Scene ${i + 1}: animation failed, so a still is used.`);
         }
       })
     );
@@ -389,6 +395,7 @@ export async function generateWhiteboardVideoTimeline(
       }
     } catch (err) {
       console.warn(`[Whiteboard] Music generation failed (continuing without): ${err}`);
+      noteFallback("The video has no music because generation failed.");
     }
     onProgress?.(input.animationStyle === "animated" ? 0.9 : 0.6);
   }

@@ -1,3 +1,4 @@
+import { noteFallback } from "./job-notices";
 import { v4 as uuidv4 } from "uuid";
 import { chatCompletionsShim } from "./llm";
 import fs from "fs";
@@ -445,6 +446,7 @@ async function generateBackgroundMusic(
     fs.writeFileSync(musicLocalPath, buffer);
     return [{ audioUrl: `/assets-temp/${musicFilename}`, volume: 0.12 }];
   } catch (err) {
+    noteFallback("AI music failed, so a stock SoundHelix track was used.");
     console.warn(`[Wavespeed Pipeline] Lyria music generation failed: ${err}. Falling back to SoundHelix.`);
     const backgroundTracks = [
       "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",
@@ -543,12 +545,14 @@ export async function generateWavespeedVideoTimeline(
       console.log(`[Wavespeed Pipeline] Clip ready for [${startMs}-${endMs}ms]: ${videoUrl}`);
       return { startMs, endMs, videoUrl };
     } catch (err) {
+      noteFallback("An AI clip failed, so stock footage was used for that part.");
       console.warn(`[Wavespeed Pipeline] Clip generation failed for [${startMs}-${endMs}ms]: ${err}. Falling back to Pexels.`);
       try {
         const stockAsset = await findStockVideo(keywords, stockDurationSec, excludeVideoIds, aspectRatio);
         excludeVideoIds.push(stockAsset.id);
         return { startMs, endMs, videoUrl: stockAsset.url };
       } catch (stockErr) {
+        noteFallback("A segment has no footage because both AI and stock failed.");
         console.warn(`[Wavespeed Pipeline] Pexels fallback also failed for [${startMs}-${endMs}ms]: ${stockErr}`);
         return null;
       }

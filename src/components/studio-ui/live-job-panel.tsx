@@ -92,6 +92,14 @@ function JobRow({ job }: { job: Job }) {
         {job.error || job.step || job.status}
       </p>
 
+      {job.warnings && job.warnings.length > 0 && (
+        <ul className="space-y-0.5 rounded-md border border-border bg-panel p-2 text-[11px] text-muted-foreground">
+          {job.warnings.map((warning) => (
+            <li key={warning}>⚠ {warning}</li>
+          ))}
+        </ul>
+      )}
+
       {isActive && (
         <div className="space-y-2">
           <PhaseRail progress={job.progress} status={job.status} />

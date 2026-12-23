@@ -502,6 +502,7 @@ app.post("/render/whiteboard", authenticate, (req: Request, res: Response) => {
     videoUrl: job.videoUrl,
     error: job.error,
     currentStage: job.currentStage,
+    warnings: job.warnings,
     createdAt: job.createdAt.toISOString(),
     startedAt: job.startedAt?.toISOString(),
     completedAt: job.completedAt?.toISOString(),

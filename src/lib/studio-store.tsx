@@ -153,6 +153,7 @@ async function fetchVideoJobSnapshot(jobId: string): Promise<PollSnapshot> {
     progress,
     outputs,
     error: typeof data.error === 'string' ? data.error : undefined,
+    warnings: Array.isArray(data.warnings) ? data.warnings : undefined,
   };
 }
 

@@ -41,6 +41,7 @@ export function mirrorPipelineJob(job: RenderJob): void {
     const settings: Record<string, unknown> = {
       videoType: job.videoType,
       ...(job.pipeline ? job.pipeline : {}),
+      ...(job.warnings ? { warnings: job.warnings } : {}),
     };
 
     if (!existing) {
@@ -62,6 +63,7 @@ export function mirrorPipelineJob(job: RenderJob): void {
       status,
       step,
       progress: job.progress,
+      ...(job.warnings ? { settings } : {}),
       ...(job.videoUrl ? { outputs } : {}),
       error: job.error ?? null,
       ...(job.startedAt ? { startedAt: job.startedAt.getTime() } : {}),

@@ -2,7 +2,8 @@ import { bundle } from "@remotion/bundler";
 import { renderMedia, selectComposition } from "@remotion/renderer";
 import * as path from "path";
 import * as fs from "fs";
-import { RenderJob, updateJobStatus } from "./queue";
+import { RenderJob, updateJobStatus, addJobWarning } from "./queue";
+import { runInJob } from "../src/lib/job-notices";
 import { getVideoPath, generateVideoFilename, getVideoUrlWithR2Fallback } from "./storage";
 import { generateWavespeedVideoTimeline } from "../src/lib/wavespeed-timeline";
 import { generateMicroDramaTimeline } from "../src/lib/micro-drama-timeline";
@@ -98,7 +99,16 @@ async function downloadToVideosDir(url: string, filename: string): Promise<strin
 /**
  * Render a video from a job
  */
-export async function renderVideo(job: RenderJob, baseUrl: string): Promise<void> {
+export function renderVideo(job: RenderJob, baseUrl: string): Promise<void> {
+  return runInJob(
+    {
+      onNotice: (message) => addJobWarning(job.id, message),
+    },
+    () => runRenderJob(job, baseUrl)
+  );
+}
+
+async function runRenderJob(job: RenderJob, baseUrl: string): Promise<void> {
   const startTime = Date.now();
   console.log(`Starting render for job ${job.id} (${job.videoType})`);
 

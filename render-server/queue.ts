@@ -12,6 +12,8 @@ export interface RenderJob {
   videoUrl?: string;
   error?: string;
   currentStage?: string;
+  /** Fallbacks and quality problems the user should know about. */
+  warnings?: string[];
   webhookUrl?: string;
   // Async pipeline params (used by TextToVideo/MicroDrama/UGC: the timeline or
   // final video is generated inside the job before rendering)
@@ -170,6 +172,15 @@ export function createJob(
   processQueue();
 
   return job;
+}
+
+export function addJobWarning(jobId: string, message: string): void {
+  const job = jobs.get(jobId);
+  if (!job) return;
+  const warnings = job.warnings ?? [];
+  if (warnings.includes(message)) return;
+  job.warnings = [...warnings, message];
+  mirrorPipelineJob(job);
 }
 
 /**

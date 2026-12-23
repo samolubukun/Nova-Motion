@@ -16,6 +16,7 @@
  *   ──► StickmanTimelineAsset rendered by the StickmanExplainerVideo
  *       composition (Ken Burns stills or clips + lower-third captions).
  */
+import { noteFallback } from "./job-notices";
 import * as fs from "fs";
 import { fetchArrayBuffer } from "./http";
 import { chatCompletion } from "./llm";
@@ -218,6 +219,7 @@ async function generateSceneImage(
     imageUrl = outputs[0];
   } catch (err) {
     console.warn(`[StickmanExplainer] Reference-locked scene image failed for scene ${index + 1}, falling back to text-to-image: ${err}`);
+    noteFallback(`Scene ${index + 1} was drawn without the character reference.`);
   }
   if (!imageUrl) {
     const { resultUrl } = await client.triggerImage(prompt, size);
@@ -283,6 +285,7 @@ export async function generateStickmanExplainerTimeline(
     plan = await callStickmanPlanLLM(input);
   } catch (err) {
     console.warn("[StickmanExplainer] Storyboard LLM failed, using fallback structure:", err);
+    noteFallback("The script model failed, so a generic outline was used.");
     plan = fallbackStoryPlan(input.prompt.slice(0, 120));
   }
   console.log(
@@ -326,6 +329,7 @@ export async function generateStickmanExplainerTimeline(
       }
     } catch (err) {
       console.warn(`[StickmanExplainer] TTS failed for scene ${i + 1}: ${err}`);
+      noteFallback(`Scene ${i + 1} has no narration.`);
       sceneVoices.push({ audioUrl: "", words: [], audioEndSec: 0 });
     }
     onProgress?.(0.12 + ((i + 1) / Math.max(1, plan.scenes.length)) * 0.14);
@@ -343,6 +347,7 @@ export async function generateStickmanExplainerTimeline(
   sceneImageResults.forEach((r, i) => {
     if (r.status === "rejected") {
       console.warn(`[StickmanExplainer] Scene image failed for scene ${i + 1}: ${r.reason}`);
+      noteFallback(`Scene ${i + 1} has no artwork because generation failed.`);
     }
   });
   if (sceneImages.every((img) => !img)) {
@@ -363,6 +368,7 @@ export async function generateStickmanExplainerTimeline(
           console.log(`[StickmanExplainer] Scene ${i + 1}/${plan.scenes.length} clip ready.`);
         } catch (err) {
           console.warn(`[StickmanExplainer] Clip generation failed for scene ${i + 1}: ${err}`);
+          noteFallback(`Scene ${i + 1}: animation failed, so a still is used.`);
         }
       })
     );
@@ -383,6 +389,7 @@ export async function generateStickmanExplainerTimeline(
       }
     } catch (err) {
       console.warn(`[StickmanExplainer] Music generation failed (continuing without): ${err}`);
+      noteFallback("The video has no music because generation failed.");
     }
     onProgress?.(animated ? 0.95 : 0.6);
   }

@@ -30,6 +30,7 @@ export interface Job {
   progress: number;
   outputs: JobOutput[];
   error?: string;
+  warnings?: string[];
   createdAt: number;
   updatedAt?: number;
   source: JobSource;
@@ -53,6 +54,7 @@ export interface PollSnapshot {
   progress?: number;
   outputs?: JobOutput[];
   error?: string;
+  warnings?: string[];
   provider?: string;
   model?: string;
 }

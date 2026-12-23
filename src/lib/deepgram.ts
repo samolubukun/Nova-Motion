@@ -1,3 +1,4 @@
+import { noteFallback } from "./job-notices";
 import * as fs from "fs";
 import {
   generateSpeechWithElevenLabs,
@@ -59,6 +60,7 @@ export async function generateSpeechWithTimestamps(
       console.log("[TTS] ELEVENLABS_API_KEY is active. Using ElevenLabs TTS with word timestamps...");
       return await generateSpeechWithElevenLabs(text, outputPath, voice);
     } catch (elevenErr) {
+      noteFallback("ElevenLabs failed, so a Deepgram voice was used.");
       console.warn(`[TTS] ElevenLabs synthesis failed (${elevenErr}). Falling back to Deepgram...`);
     }
   } else {

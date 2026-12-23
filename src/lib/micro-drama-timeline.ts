@@ -15,6 +15,7 @@
  * produces output, mirroring the Python project's hard-coded fallbacks.
  */
 
+import { noteFallback } from "./job-notices";
 import { WavespeedClient } from "./wavespeed";
 import { chatCompletion } from "./llm";
 import { getAspectRatioDimensions } from "../../shared/video-schema";
@@ -170,6 +171,7 @@ async function llmJSON<T>(
     return JSON.parse(extractJSON(raw)) as T;
   } catch (err) {
     console.warn("[MicroDrama] LLM JSON call failed, using fallback:", err);
+    noteFallback("The script model failed, so a generic template was used for one step.");
     return fallback;
   }
 }
@@ -204,6 +206,7 @@ Write the story outline as flowing prose.`;
     return text.trim();
   } catch (err) {
     console.warn("[MicroDrama] Story development failed, using fallback:", err);
+    noteFallback("The story model failed, so a generic story was used.");
     return FALLBACK_STORY;
   }
 }
@@ -494,6 +497,7 @@ export async function generateMicroDramaTimeline(
           console.warn(`[MicroDrama] Portrait generation failed for ${c.name}: ${err}`);
           return null;
         }
+          noteFallback(`No portrait for ${c.name}; the character may look inconsistent.`);
       });
       for (const r of portraitResults) {
         if (r) portraitUrls[r.name] = r.url;
@@ -529,6 +533,7 @@ export async function generateMicroDramaTimeline(
         console.warn(`[MicroDrama] Frame generation failed for shot ${i}: ${err}`);
       }
       onProgress?.(sceneStart + (0.15 + 0.4 * ((i + 1) / Math.max(shots.length, 1))) * sceneProgressSpan);
+        noteFallback(`Shot ${i + 1}: the storyboard frame failed.`);
     }
 
     // 4d. Shot clips (parallel, non-fatal per shot)
@@ -550,6 +555,7 @@ export async function generateMicroDramaTimeline(
         console.warn(`[MicroDrama] Clip generation failed for shot ${i}: ${err}`);
         return null;
       }
+        noteFallback(`Shot ${i + 1}: the video clip failed, so a still or gap is used.`);
     });
 
     // 4e. Append scene clips + native audio to the timeline
