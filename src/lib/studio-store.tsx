@@ -1,5 +1,6 @@
 'use client';
 
+import { reviewPreference } from '@/lib/review-preference';
 import React, { createContext, useContext, useMemo, useState, ReactNode } from 'react';
 import {
   addJob,
@@ -154,6 +155,7 @@ async function fetchVideoJobSnapshot(jobId: string): Promise<PollSnapshot> {
     outputs,
     error: typeof data.error === 'string' ? data.error : undefined,
     warnings: Array.isArray(data.warnings) ? data.warnings : undefined,
+    approval: data.approval ?? null,
   };
 }
 
@@ -215,7 +217,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const response = await fetch('/api/videos', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(reviewPreference() ? { ...payload, requireApproval: true } : payload),
       });
 
       const data = await response.json().catch(() => ({}));

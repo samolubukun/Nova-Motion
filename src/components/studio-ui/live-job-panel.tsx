@@ -23,6 +23,7 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { PhaseRail } from "@/components/studio-ui/phase-rail";
+import { PlanReview, ReviewToggle } from "@/components/studio-ui/plan-review";
 
 export function LiveJobPanel({ modeId }: { modeId: string }) {
   const allJobs = useJobs({ source: "pipeline" });
@@ -47,6 +48,8 @@ export function LiveJobPanel({ modeId }: { modeId: string }) {
           Open Library
         </Link>
       </div>
+
+      <ReviewToggle />
 
       {recent.length === 0 ? (
         <Empty className="p-5 min-h-0 bg-card/40">
@@ -99,6 +102,8 @@ function JobRow({ job }: { job: Job }) {
           ))}
         </ul>
       )}
+
+      {isActive && job.approval && <PlanReview jobId={job.id} plan={job.approval} />}
 
       {isActive && (
         <div className="space-y-2">

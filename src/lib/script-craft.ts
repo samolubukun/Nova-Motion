@@ -3,6 +3,7 @@
  * storyboard step. The check runs before any media is generated, so a weak plan
  * is rewritten once while it is still cheap.
  */
+import { approvalGate } from "./job-notices";
 import { chatCompletion, type ChatOptions } from "./llm";
 
 const WORDS_PER_SECOND = 2.4;
@@ -115,12 +116,36 @@ function parse(content: string): unknown {
   }
 }
 
+export function planScenes(plan: unknown): Array<{ narration: string; visual: string }> {
+  return sceneList(plan).map((s) => ({ narration: pick(s, NARRATION_KEYS), visual: pick(s, VISUAL_KEYS) }));
+}
+
+async function awaitApproval(content: string): Promise<void> {
+  const approve = approvalGate();
+  if (!approve) return;
+  const { buildPlanPreview } = await import("./plan-preview");
+  const base = process.env.RENDER_SERVER_BASE_URL || "http://localhost:3001";
+  await approve(await buildPlanPreview(planScenes(parse(content)), base));
+}
+
 /**
  * chatCompletion for a script/storyboard step: adds the writing rules, checks
  * the plan and asks for one rewrite if it has problems. Returns the raw text,
  * so callers parse it as before.
  */
 export async function planScript(opts: ChatOptions & { seconds?: number }): Promise<string> {
+  let content: string;
+  try {
+    content = await writePlan(opts);
+  } catch (err) {
+    // The pipeline will fall back to a generic outline: still ask before spending.
+    await awaitApproval("");
+    throw err;
+  }
+  await awaitApproval(content);
+  return content;
+}
+async function writePlan(opts: ChatOptions & { seconds?: number }): Promise<string> {
   const { seconds, ...chat } = opts;
   const system = `${chat.system}${scriptRules(seconds)}`;
   const first = await chatCompletion({ ...chat, system });

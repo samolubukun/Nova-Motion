@@ -6,7 +6,7 @@ dotenv.config({ path: path.join(process.cwd(), ".env.local") });
 
 import express, { Request, Response, NextFunction } from "express";
 import cors from "cors";
-import { createJob, getJob, setRenderCallback, getQueueStats, enqueueExistingJob } from "./queue";
+import { createJob, getJob, setRenderCallback, getQueueStats, enqueueExistingJob, setNextJobApproval, decideApproval } from "./queue";
 import { renderVideo } from "./renderer";
 import { getVideosDirectory, cleanupOldVideos, cleanupTempAssets, ensureVideosDir } from "./storage";
 import { AgenticVideoRequestSchema, RenderRequestSchema, TextToVideoRequestSchema, MicroDramaRequestSchema, UGCRequestSchema, LumaRequestSchema, VoxRequestSchema, ZackDRequestSchema, ComicDramaRequestSchema, StickmanExplainerRequestSchema, WhiteboardVideoRequestSchema } from "../shared/video-schema";
@@ -80,6 +80,17 @@ if (reconciledGenerations > 0) {
 app.use("/generations", authenticate, createGenerationsRouter(generationsRepo, generationsEngine));
 
 // Submit a render job
+app.use("/render", (req: Request, _res: Response, next: NextFunction) => {
+  setNextJobApproval(req.headers["x-require-approval"] === "1");
+  next();
+});
+
+app.post("/render/:jobId/approval", authenticate, (req: Request, res: Response) => {
+  const ok = decideApproval(req.params.jobId as string, req.body?.approved === true);
+  if (!ok) return res.status(409).json({ error: "This job is not waiting for approval." });
+  res.json({ success: true });
+});
+
 app.post("/render", authenticate, (req: Request, res: Response) => {
   try {
     // Validate request body
@@ -503,6 +514,7 @@ app.post("/render/whiteboard", authenticate, (req: Request, res: Response) => {
     error: job.error,
     currentStage: job.currentStage,
     warnings: job.warnings,
+    approval: job.approval,
     createdAt: job.createdAt.toISOString(),
     startedAt: job.startedAt?.toISOString(),
     completedAt: job.completedAt?.toISOString(),

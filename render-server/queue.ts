@@ -1,6 +1,7 @@
 import { v4 as uuidv4 } from "uuid";
 import { VideoScript, VideoType, JobStatus } from "../shared/video-schema";
 import { mirrorPipelineJob } from "./generations/pipeline-mirror";
+import type { PlanPreview } from "../src/lib/job-notices";
 
 export interface RenderJob {
   id: string;
@@ -14,6 +15,9 @@ export interface RenderJob {
   currentStage?: string;
   /** Fallbacks and quality problems the user should know about. */
   warnings?: string[];
+  requireApproval?: boolean;
+  /** Set while the job waits for the user to approve its plan. */
+  approval?: PlanPreview;
   webhookUrl?: string;
   // Async pipeline params (used by TextToVideo/MicroDrama/UGC: the timeline or
   // final video is generated inside the job before rendering)
@@ -162,7 +166,9 @@ export function createJob(
     webhookUrl,
     pipeline,
     createdAt: new Date(),
+    requireApproval: nextJobNeedsApproval,
   };
+  nextJobNeedsApproval = false;
 
   jobs.set(job.id, job);
   pendingQueue.push(job.id);
@@ -172,6 +178,52 @@ export function createJob(
   processQueue();
 
   return job;
+}
+
+let nextJobNeedsApproval = false;
+
+/** Set by the HTTP layer just before a (synchronous) handler calls createJob. */
+export function setNextJobApproval(value: boolean): void {
+  nextJobNeedsApproval = value;
+}
+
+const APPROVAL_TIMEOUT_MS = 60 * 60 * 1000;
+const approvals = new Map<string, { resolve: () => void; timer: NodeJS.Timeout }>();
+const approvedWaiting: Array<{ jobId: string; resolve: () => void }> = [];
+
+/** Pauses a job for review and frees the render slot for the next one. */
+export function waitForApproval(jobId: string, preview: PlanPreview): Promise<void> {
+  const job = jobs.get(jobId);
+  if (!job) return Promise.resolve();
+  job.approval = preview;
+  job.currentStage = "Waiting for your approval";
+  mirrorPipelineJob(job);
+  return new Promise<void>((resolve) => {
+    const timer = setTimeout(() => decideApproval(jobId, false), APPROVAL_TIMEOUT_MS);
+    timer.unref?.();
+    approvals.set(jobId, { resolve, timer });
+    if (currentJob === jobId) currentJob = null;
+    processQueue();
+  });
+}
+
+export function decideApproval(jobId: string, approved: boolean): boolean {
+  const waiting = approvals.get(jobId);
+  const job = jobs.get(jobId);
+  if (!waiting || !job) return false;
+  approvals.delete(jobId);
+  clearTimeout(waiting.timer);
+  job.approval = undefined;
+  if (approved) {
+    job.currentStage = "Approved";
+    mirrorPipelineJob(job);
+    approvedWaiting.push({ jobId, resolve: waiting.resolve });
+    processQueue();
+  } else {
+    // The waiting promise is deliberately left unresolved.
+    updateJobStatus(jobId, { status: "failed", error: "Plan rejected.", completedAt: new Date() });
+  }
+  return true;
 }
 
 export function addJobWarning(jobId: string, message: string): void {
@@ -241,6 +293,12 @@ export function updateJobStatus(
 async function processQueue() {
   // Check if we can start a new render
   if (currentJob !== null) return;
+  const resumed = approvedWaiting.shift();
+  if (resumed) {
+    currentJob = resumed.jobId;
+    resumed.resolve();
+    return;
+  }
   if (pendingQueue.length === 0) return;
   if (!onRenderStart) return;
 

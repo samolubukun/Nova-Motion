@@ -1,3 +1,5 @@
+import type { PlanPreview } from "../job-notices";
+
 export type JobStatus = "pending" | "running" | "completed" | "error";
 
 export type JobSource = "pipeline" | "generation";
@@ -31,6 +33,7 @@ export interface Job {
   outputs: JobOutput[];
   error?: string;
   warnings?: string[];
+  approval?: PlanPreview | null;
   createdAt: number;
   updatedAt?: number;
   source: JobSource;
@@ -55,6 +58,7 @@ export interface PollSnapshot {
   outputs?: JobOutput[];
   error?: string;
   warnings?: string[];
+  approval?: PlanPreview | null;
   provider?: string;
   model?: string;
 }

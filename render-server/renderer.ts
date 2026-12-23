@@ -2,7 +2,7 @@ import { bundle } from "@remotion/bundler";
 import { renderMedia, selectComposition } from "@remotion/renderer";
 import * as path from "path";
 import * as fs from "fs";
-import { RenderJob, updateJobStatus, addJobWarning } from "./queue";
+import { RenderJob, updateJobStatus, addJobWarning, waitForApproval } from "./queue";
 import { runInJob } from "../src/lib/job-notices";
 import { checkRenderedVideo } from "./video-check";
 import { getVideoPath, generateVideoFilename, getVideoUrlWithR2Fallback } from "./storage";
@@ -104,6 +104,7 @@ export function renderVideo(job: RenderJob, baseUrl: string): Promise<void> {
   return runInJob(
     {
       onNotice: (message) => addJobWarning(job.id, message),
+      approve: job.requireApproval ? (preview) => waitForApproval(job.id, preview) : undefined,
     },
     () => runRenderJob(job, baseUrl)
   );

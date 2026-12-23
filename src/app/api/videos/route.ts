@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import dns from "dns";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 // Force IPv4 preference and use public DNS resolvers to avoid getaddrinfo lookup failures on Windows
 dns.setDefaultResultOrder("ipv4first");
@@ -68,7 +69,7 @@ async function submitToRenderServer(
     headers["X-Render-Secret"] = secret;
   }
 
-  const response = await fetch(`${url}/render`, {
+  const response = await renderFetch(`${url}/render`, {
     method: "POST",
     headers,
     body: JSON.stringify({ videoType, script, timeline, webhookUrl }),
@@ -100,7 +101,7 @@ async function submitTextToVideoToRenderServer(
     headers["X-Render-Secret"] = secret;
   }
 
-  const response = await fetch(`${url}/render/text-to-video`, {
+  const response = await renderFetch(`${url}/render/text-to-video`, {
     method: "POST",
     headers,
     body: JSON.stringify({ prompt, topic, voice, aspectRatio, webhookUrl }),
@@ -141,7 +142,7 @@ async function submitUGCToRenderServer(
     headers["X-Render-Secret"] = secret;
   }
 
-  const response = await fetch(`${url}/render/ugc`, {
+  const response = await renderFetch(`${url}/render/ugc`, {
     method: "POST",
     headers,
     body: JSON.stringify({ ...options, webhookUrl }),
@@ -171,7 +172,7 @@ async function submitMicroDramaToRenderServer(
     headers["X-Render-Secret"] = secret;
   }
 
-  const response = await fetch(`${url}/render/micro-drama`, {
+  const response = await renderFetch(`${url}/render/micro-drama`, {
     method: "POST",
     headers,
     body: JSON.stringify({ idea, ...options, webhookUrl }),
@@ -192,7 +193,7 @@ async function submitAgenticVideoToRenderServer(
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (secret) headers["X-Render-Secret"] = secret;
 
-  const response = await fetch(`${url}/render/agentic-video`, {
+  const response = await renderFetch(`${url}/render/agentic-video`, {
     method: "POST",
     headers,
     body: JSON.stringify(payload),
@@ -211,7 +212,7 @@ async function submitLumaToRenderServer(
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (secret) headers["X-Render-Secret"] = secret;
 
-  const response = await fetch(`${url}/render/luma`, {
+  const response = await renderFetch(`${url}/render/luma`, {
     method: "POST",
     headers,
     body: JSON.stringify(payload),
@@ -230,7 +231,7 @@ async function submitVoxToRenderServer(
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (secret) headers["X-Render-Secret"] = secret;
 
-  const response = await fetch(`${url}/render/vox`, {
+  const response = await renderFetch(`${url}/render/vox`, {
     method: "POST",
     headers,
     body: JSON.stringify(payload),
@@ -249,7 +250,7 @@ async function submitZackDToRenderServer(
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (secret) headers["X-Render-Secret"] = secret;
 
-  const response = await fetch(`${url}/render/zack-d`, {
+  const response = await renderFetch(`${url}/render/zack-d`, {
     method: "POST",
     headers,
     body: JSON.stringify(payload),
@@ -268,7 +269,7 @@ async function submitComicDramaToRenderServer(
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (secret) headers["X-Render-Secret"] = secret;
 
-  const response = await fetch(`${url}/render/comic-drama`, {
+  const response = await renderFetch(`${url}/render/comic-drama`, {
     method: "POST",
     headers,
     body: JSON.stringify(payload),
@@ -287,7 +288,7 @@ async function submitStickmanToRenderServer(
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (secret) headers["X-Render-Secret"] = secret;
 
-  const response = await fetch(`${url}/render/stickman-explainer`, {
+  const response = await renderFetch(`${url}/render/stickman-explainer`, {
     method: "POST",
     headers,
     body: JSON.stringify(payload),
@@ -306,7 +307,7 @@ async function submitWhiteboardToRenderServer(
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (secret) headers["X-Render-Secret"] = secret;
 
-  const response = await fetch(`${url}/render/whiteboard`, {
+  const response = await renderFetch(`${url}/render/whiteboard`, {
     method: "POST",
     headers,
     body: JSON.stringify(payload),
@@ -318,7 +319,24 @@ async function submitWhiteboardToRenderServer(
   return response.json();
 }
 
+const approvalRequested = new AsyncLocalStorage<boolean>();
+
+/** fetch to the render server, marking jobs whose plan the user wants to review. */
+function renderFetch(input: string, init: RequestInit): Promise<Response> {
+  if (!approvalRequested.getStore()) return fetch(input, init);
+  return fetch(input, { ...init, headers: { ...(init.headers as Record<string, string>), "X-Require-Approval": "1" } });
+}
+
 export async function POST(req: NextRequest) {
+  const wantsApproval = await req
+    .clone()
+    .json()
+    .then((body) => body?.requireApproval === true)
+    .catch(() => false);
+  return approvalRequested.run(wantsApproval, () => handlePost(req));
+}
+
+async function handlePost(req: NextRequest) {
   try {
     const body = await req.json();
 

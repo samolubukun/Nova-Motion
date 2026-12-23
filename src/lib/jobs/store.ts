@@ -201,6 +201,7 @@ export function startPolling(
         ...(snap.outputs !== undefined ? { outputs: snap.outputs } : {}),
         ...(snap.error !== undefined ? { error: snap.error } : {}),
         ...(snap.warnings !== undefined ? { warnings: snap.warnings } : {}),
+        ...(snap.approval !== undefined ? { approval: snap.approval } : {}),
         ...(snap.provider !== undefined ? { provider: snap.provider } : {}),
         ...(snap.model !== undefined ? { model: snap.model } : {}),
       });
