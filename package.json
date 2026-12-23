@@ -9,7 +9,7 @@
     "lint": "eslint",
     "test:e2e": "tsx scripts/e2e-mock.ts",
     "test:payloads": "tsx scripts/payload-snapshot.ts",
-    "test:all": "npm run test:e2e && npm run test:payloads && npm run test:runners && tsx scripts/job-store-test.ts && tsx scripts/gen-repo-test.ts && tsx scripts/gen-engine-test.ts && tsx scripts/upload-test.ts && tsx scripts/schema-test.ts && tsx scripts/download-route-test.ts",
+    "test:all": "npm run test:e2e && npm run test:payloads && npm run test:runners && tsx scripts/job-store-test.ts && tsx scripts/gen-repo-test.ts && tsx scripts/gen-engine-test.ts && tsx scripts/upload-test.ts && tsx scripts/schema-test.ts && tsx scripts/download-route-test.ts && tsx scripts/quality-test.ts",
     "test:runners": "tsx scripts/runners-mock-test.ts",
     "verify:models": "tsx scripts/verify-models.ts",
     "remotion:studio": "remotion studio src/remotion/index.ts",

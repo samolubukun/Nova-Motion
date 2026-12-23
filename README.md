@@ -1354,6 +1354,10 @@ Polls the render queue status. Once rendering is completed, it uploads the final
 - Streaming progress events via WebSockets
 - Live validation of every pipeline and Studio model against real providers (tracked in the open `validation` issues)
 
+## Script checks and review
+
+Across pipelines: script and storyboard plans are checked and rewritten once if weak, fallbacks are listed on the job, music ducks under narration, and finished renders are checked for length, silence and black frames. Send `"requireApproval": true` to review a plan before media is generated (supported by the pipelines with a plan step; the job is rejected after an hour without an answer).
+
 ## Acknowledgements
 
 Nova Motion builds on the work of several open projects and APIs:
