@@ -18,6 +18,7 @@
 import { noteFallback } from "./job-notices";
 import { WavespeedClient } from "./wavespeed";
 import { chatCompletion } from "./llm";
+import { scriptRules } from "./script-craft";
 import { getAspectRatioDimensions } from "../../shared/video-schema";
 import type { WavespeedTimelineAsset } from "./wavespeed-timeline";
 
@@ -170,8 +171,8 @@ async function llmJSON<T>(
     const raw = await wavespeedLLM(systemPrompt, userPrompt, 0.7, true);
     return JSON.parse(extractJSON(raw)) as T;
   } catch (err) {
-    console.warn("[MicroDrama] LLM JSON call failed, using fallback:", err);
     noteFallback("The script model failed, so a generic template was used for one step.");
+    console.warn("[MicroDrama] LLM JSON call failed, using fallback:", err);
     return fallback;
   }
 }
@@ -205,8 +206,8 @@ Write the story outline as flowing prose.`;
     const text = await wavespeedLLM(systemPrompt, prompt, 0.7);
     return text.trim();
   } catch (err) {
-    console.warn("[MicroDrama] Story development failed, using fallback:", err);
     noteFallback("The story model failed, so a generic story was used.");
+    console.warn("[MicroDrama] Story development failed, using fallback:", err);
     return FALLBACK_STORY;
   }
 }
@@ -260,6 +261,8 @@ async function writeSceneScripts(
     "Your task is to break a story outline into individual scene scripts. " +
     "Each scene should be self-contained, visually rich, and suitable for video generation. " +
     "Write 2-4 scenes maximum. " +
+    scriptRules() +
+    " " +
     "Respond ONLY with valid JSON — no markdown, no explanation, just JSON.";
 
   const prompt = `Based on this story outline, write individual scene scripts for a short video.
@@ -494,10 +497,10 @@ export async function generateMicroDramaTimeline(
           const outputs = await client.pollPrediction(resultUrl);
           return { name: c.name, url: outputs[0] };
         } catch (err) {
+          noteFallback(`No portrait for ${c.name}; the character may look inconsistent.`);
           console.warn(`[MicroDrama] Portrait generation failed for ${c.name}: ${err}`);
           return null;
         }
-          noteFallback(`No portrait for ${c.name}; the character may look inconsistent.`);
       });
       for (const r of portraitResults) {
         if (r) portraitUrls[r.name] = r.url;
@@ -530,10 +533,10 @@ export async function generateMicroDramaTimeline(
         const outputs = await client.pollPrediction(resultUrl);
         frameUrls[i] = outputs[0];
       } catch (err) {
+        noteFallback(`Shot ${i + 1}: the storyboard frame failed.`);
         console.warn(`[MicroDrama] Frame generation failed for shot ${i}: ${err}`);
       }
       onProgress?.(sceneStart + (0.15 + 0.4 * ((i + 1) / Math.max(shots.length, 1))) * sceneProgressSpan);
-        noteFallback(`Shot ${i + 1}: the storyboard frame failed.`);
     }
 
     // 4d. Shot clips (parallel, non-fatal per shot)
@@ -552,10 +555,10 @@ export async function generateMicroDramaTimeline(
         const outputs = await client.pollPrediction(resultUrl);
         return { videoUrl: outputs[0] };
       } catch (err) {
+        noteFallback(`Shot ${i + 1}: the video clip failed, so a still or gap is used.`);
         console.warn(`[MicroDrama] Clip generation failed for shot ${i}: ${err}`);
         return null;
       }
-        noteFallback(`Shot ${i + 1}: the video clip failed, so a still or gap is used.`);
     });
 
     // 4e. Append scene clips + native audio to the timeline

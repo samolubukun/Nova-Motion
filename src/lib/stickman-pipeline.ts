@@ -19,7 +19,7 @@
 import { noteFallback } from "./job-notices";
 import * as fs from "fs";
 import { fetchArrayBuffer } from "./http";
-import { chatCompletion } from "./llm";
+import { planScript } from "./script-craft";
 import * as path from "path";
 import { v4 as uuidv4 } from "uuid";
 import { WavespeedClient, narratedI2VModel } from "./wavespeed";
@@ -116,7 +116,8 @@ function extractJson(text: string): string {
 // === 1. Storyboard plan ===
 async function callStickmanPlanLLM(input: StickmanExplainerVideoInput): Promise<StickmanStoryPlan> {
   const targetDurationSeconds = input.targetDurationSeconds || 40;
-  const content = await chatCompletion({
+  const content = await planScript({
+    seconds: targetDurationSeconds,
     url: LLM_URL,
     model: LLM_MODEL(),
     temperature: 0.7,
@@ -218,8 +219,8 @@ async function generateSceneImage(
     const outputs = await client.pollPrediction(resultUrl, 5000, 300000);
     imageUrl = outputs[0];
   } catch (err) {
-    console.warn(`[StickmanExplainer] Reference-locked scene image failed for scene ${index + 1}, falling back to text-to-image: ${err}`);
     noteFallback(`Scene ${index + 1} was drawn without the character reference.`);
+    console.warn(`[StickmanExplainer] Reference-locked scene image failed for scene ${index + 1}, falling back to text-to-image: ${err}`);
   }
   if (!imageUrl) {
     const { resultUrl } = await client.triggerImage(prompt, size);
@@ -284,8 +285,8 @@ export async function generateStickmanExplainerTimeline(
   try {
     plan = await callStickmanPlanLLM(input);
   } catch (err) {
-    console.warn("[StickmanExplainer] Storyboard LLM failed, using fallback structure:", err);
     noteFallback("The script model failed, so a generic outline was used.");
+    console.warn("[StickmanExplainer] Storyboard LLM failed, using fallback structure:", err);
     plan = fallbackStoryPlan(input.prompt.slice(0, 120));
   }
   console.log(
@@ -328,8 +329,8 @@ export async function generateStickmanExplainerTimeline(
         sceneVoices.push({ audioUrl: "", words: [], audioEndSec: 0 });
       }
     } catch (err) {
-      console.warn(`[StickmanExplainer] TTS failed for scene ${i + 1}: ${err}`);
       noteFallback(`Scene ${i + 1} has no narration.`);
+      console.warn(`[StickmanExplainer] TTS failed for scene ${i + 1}: ${err}`);
       sceneVoices.push({ audioUrl: "", words: [], audioEndSec: 0 });
     }
     onProgress?.(0.12 + ((i + 1) / Math.max(1, plan.scenes.length)) * 0.14);
@@ -346,8 +347,8 @@ export async function generateStickmanExplainerTimeline(
   );
   sceneImageResults.forEach((r, i) => {
     if (r.status === "rejected") {
-      console.warn(`[StickmanExplainer] Scene image failed for scene ${i + 1}: ${r.reason}`);
       noteFallback(`Scene ${i + 1} has no artwork because generation failed.`);
+      console.warn(`[StickmanExplainer] Scene image failed for scene ${i + 1}: ${r.reason}`);
     }
   });
   if (sceneImages.every((img) => !img)) {
@@ -367,8 +368,8 @@ export async function generateStickmanExplainerTimeline(
           sceneClips[i] = await generateAnimatedClip(client, scene, img, sceneVoices[i].audioEndSec || 5);
           console.log(`[StickmanExplainer] Scene ${i + 1}/${plan.scenes.length} clip ready.`);
         } catch (err) {
-          console.warn(`[StickmanExplainer] Clip generation failed for scene ${i + 1}: ${err}`);
           noteFallback(`Scene ${i + 1}: animation failed, so a still is used.`);
+          console.warn(`[StickmanExplainer] Clip generation failed for scene ${i + 1}: ${err}`);
         }
       })
     );
@@ -388,8 +389,8 @@ export async function generateStickmanExplainerTimeline(
         console.log("[StickmanExplainer] Background music ready.");
       }
     } catch (err) {
-      console.warn(`[StickmanExplainer] Music generation failed (continuing without): ${err}`);
       noteFallback("The video has no music because generation failed.");
+      console.warn(`[StickmanExplainer] Music generation failed (continuing without): ${err}`);
     }
     onProgress?.(animated ? 0.95 : 0.6);
   }

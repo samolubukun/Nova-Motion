@@ -1,3 +1,4 @@
+import { scriptRules } from "./script-craft";
 import {
   VideoScript,
   VideoScriptSchema,
@@ -122,7 +123,7 @@ export async function generateVideoScript(
     textColor?: string;
   }
 ): Promise<{ success: true; script: VideoScript } | { success: false; error: string }> {
-  const systemPrompt = getSystemPrompt(videoType, durationSec);
+  const systemPrompt = getSystemPrompt(videoType, durationSec) + scriptRules(durationSec);
 
   let userPrompt = `Create a ${videoType} video about: ${prompt}`;
   

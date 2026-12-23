@@ -5,7 +5,7 @@
  * Remotion integrations rather than returning placeholder file paths.
  */
 import type { WavespeedTimelineAsset } from "./wavespeed-timeline";
-import { chatCompletion } from "./llm";
+import { planScript } from "./script-craft";
 import { getAspectRatioDimensions } from "../../shared/video-schema";
 import { WavespeedClient } from "./wavespeed";
 import {
@@ -96,7 +96,8 @@ function extractJson(text: string): string {
 }
 
 async function createScreenplay(input: AgenticVideoInput): Promise<AgenticScreenplay> {
-  const content = await chatCompletion({
+  const content = await planScript({
+    seconds: input.durationSeconds,
     url: LLM_URL,
     model: process.env.WAVESPEED_LLM_MODEL || "deepseek/deepseek-v4-flash",
     temperature: 0.65,

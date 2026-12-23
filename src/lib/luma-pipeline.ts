@@ -11,7 +11,7 @@
  * silent video; voiceover + word captions are layered on top).
  */
 import { v4 as uuidv4 } from "uuid";
-import { chatCompletion } from "./llm";
+import { planScript } from "./script-craft";
 import * as fs from "fs";
 import * as path from "path";
 import { LumaClient } from "./luma";
@@ -112,7 +112,8 @@ function extractJson(text: string): string {
 }
 
 async function callScreenplayLLM(input: LumaVideoInput): Promise<LumaScreenplay> {
-  const content = await chatCompletion({
+  const content = await planScript({
+    seconds: input.targetDurationSeconds,
     url: LLM_URL,
     model: process.env.LUMA_LLM_MODEL || "deepseek/deepseek-v4-flash",
     temperature: 0.6,

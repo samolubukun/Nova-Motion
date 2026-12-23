@@ -14,7 +14,7 @@
 import { noteFallback } from "./job-notices";
 import * as fs from "fs";
 import { fetchArrayBuffer } from "./http";
-import { chatCompletion } from "./llm";
+import { planScript } from "./script-craft";
 import * as path from "path";
 import { v4 as uuidv4 } from "uuid";
 import { WavespeedClient, narratedI2VModel } from "./wavespeed";
@@ -80,7 +80,8 @@ function extractJson(text: string): string {
 // === 1. Storyboard plan (Director Agent) ===
 async function callWhiteboardPlanLLM(input: WhiteboardVideoInput): Promise<WhiteboardStoryPlan> {
   const targetDurationSeconds = input.targetDurationSeconds || 40;
-  const content = await chatCompletion({
+  const content = await planScript({
+    seconds: targetDurationSeconds,
     url: LLM_URL,
     model: LLM_MODEL(),
     temperature: 0.7,
@@ -206,8 +207,8 @@ async function segmentWithSAM3Video(
     const outputs = await client.pollPrediction(resultUrl, 5000, 600000);
     return outputs[0] || null;
   } catch (err) {
-    console.warn(`[Whiteboard] SAM3 Video segmentation failed (continuing without): ${err}`);
     noteFallback("Hand-drawing segmentation failed, so a simpler reveal is used.");
+    console.warn(`[Whiteboard] SAM3 Video segmentation failed (continuing without): ${err}`);
     return null;
   }
 }
@@ -268,8 +269,8 @@ export async function generateWhiteboardVideoTimeline(
   try {
     plan = await callWhiteboardPlanLLM(input);
   } catch (err) {
-    console.warn("[Whiteboard] Storyboard LLM failed, using fallback structure:", err);
     noteFallback("The script model failed, so a generic outline was used.");
+    console.warn("[Whiteboard] Storyboard LLM failed, using fallback structure:", err);
     plan = fallbackStoryPlan(input.prompt.slice(0, 120));
   }
   console.log(
@@ -307,8 +308,8 @@ export async function generateWhiteboardVideoTimeline(
         sceneVoices.push({ audioUrl: "", words: [], audioEndSec: 0 });
       }
     } catch (err) {
-      console.warn(`[Whiteboard] TTS failed for scene ${i + 1}: ${err}`);
       noteFallback(`Scene ${i + 1} has no narration.`);
+      console.warn(`[Whiteboard] TTS failed for scene ${i + 1}: ${err}`);
       sceneVoices.push({ audioUrl: "", words: [], audioEndSec: 0 });
     }
     onProgress?.(0.06 + ((i + 1) / Math.max(1, plan.scenes.length)) * 0.14);
@@ -327,8 +328,8 @@ export async function generateWhiteboardVideoTimeline(
   );
   sceneImageResults.forEach((r, i) => {
     if (r.status === "rejected") {
-      console.warn(`[Whiteboard] Scene image failed for scene ${i + 1}: ${r.reason}`);
       noteFallback(`Scene ${i + 1} has no artwork because generation failed.`);
+      console.warn(`[Whiteboard] Scene image failed for scene ${i + 1}: ${r.reason}`);
     }
   });
   if (sceneImages.every((img) => !img)) {
@@ -373,8 +374,8 @@ export async function generateWhiteboardVideoTimeline(
             console.log(`[Whiteboard] Scene ${i + 1}/${plan.scenes.length} clip ready${sam3Result ? " (SAM3 masked)" : ""}.`);
           }
         } catch (err) {
-          console.warn(`[Whiteboard] Clip generation failed for scene ${i + 1}: ${err}`);
           noteFallback(`Scene ${i + 1}: animation failed, so a still is used.`);
+          console.warn(`[Whiteboard] Clip generation failed for scene ${i + 1}: ${err}`);
         }
       })
     );
@@ -394,8 +395,8 @@ export async function generateWhiteboardVideoTimeline(
         console.log("[Whiteboard] Background music ready.");
       }
     } catch (err) {
-      console.warn(`[Whiteboard] Music generation failed (continuing without): ${err}`);
       noteFallback("The video has no music because generation failed.");
+      console.warn(`[Whiteboard] Music generation failed (continuing without): ${err}`);
     }
     onProgress?.(input.animationStyle === "animated" ? 0.9 : 0.6);
   }

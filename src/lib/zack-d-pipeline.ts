@@ -15,7 +15,7 @@
 import { noteFallback } from "./job-notices";
 import * as fs from "fs";
 import { fetchArrayBuffer } from "./http";
-import { chatCompletion } from "./llm";
+import { planScript } from "./script-craft";
 import * as path from "path";
 import { v4 as uuidv4 } from "uuid";
 import { WavespeedClient, narratedI2VModel } from "./wavespeed";
@@ -107,7 +107,8 @@ function extractJson(text: string): string {
 // === 1. Curiosity-loop beat map ===
 async function callBeatMapLLM(input: ZackDVideoInput): Promise<ZackDBeatMap> {
   const targetDurationSeconds = input.targetDurationSeconds || 30;
-  const content = await chatCompletion({
+  const content = await planScript({
+    seconds: targetDurationSeconds,
     url: LLM_URL,
     model: LLM_MODEL(),
     temperature: 0.8,
@@ -242,8 +243,8 @@ async function generateSheet(
     console.log(`[ZackD] Character sheet "${sheet.name}" ready.`);
     return { name: sheet.name, url: sheetUrl };
   } catch (err) {
-    console.warn(`[ZackD] Sheet generation failed for "${sheet.name}": ${err}`);
     noteFallback(`No reference sheet for ${sheet.name}; it may look inconsistent.`);
+    console.warn(`[ZackD] Sheet generation failed for "${sheet.name}": ${err}`);
     return null;
   }
 }
@@ -307,8 +308,8 @@ export async function generateZackDVideoTimeline(
   try {
     beatMap = await callBeatMapLLM(input);
   } catch (err) {
-    console.warn("[ZackD] Beat map LLM failed, using fallback myth-buster loop:", err);
     noteFallback("The script model failed, so a generic outline was used.");
+    console.warn("[ZackD] Beat map LLM failed, using fallback myth-buster loop:", err);
     beatMap = fallbackBeatMap(input.prompt);
   }
   const beats = beatMap.beats;
@@ -357,8 +358,8 @@ export async function generateZackDVideoTimeline(
         beatVoices.push({ audioUrl: "", words: [], audioEndSec: 6 });
       }
     } catch (err) {
-      console.warn(`[ZackD] TTS failed for beat ${i + 1}: ${err}`);
       noteFallback(`Beat ${i + 1} has no narration.`);
+      console.warn(`[ZackD] TTS failed for beat ${i + 1}: ${err}`);
       beatVoices.push({ audioUrl: "", words: [], audioEndSec: 6 });
     }
     onProgress?.(0.18 + ((i + 1) / Math.max(1, beats.length)) * 0.12);
@@ -431,8 +432,8 @@ export async function generateZackDVideoTimeline(
         clipUrls[i] = clipUrl;
         console.log(`[ZackD] Shot ${plan.globalIndex + 1}/${plannedShots.length} clip ready.`);
       } catch (err) {
-        console.warn(`[ZackD] Clip generation failed for shot ${plan.globalIndex + 1}: ${err}`);
         noteFallback(`Shot ${plan.globalIndex + 1}: animation failed, so a still is used.`);
+        console.warn(`[ZackD] Clip generation failed for shot ${plan.globalIndex + 1}: ${err}`);
       }
       onProgress?.(0.3 + ((i + 1) / Math.max(1, plannedShots.length)) * 0.58);
     }
@@ -452,8 +453,8 @@ export async function generateZackDVideoTimeline(
         console.log(`[ZackD] Background music ready.`);
       }
     } catch (err) {
-      console.warn(`[ZackD] Music generation failed (continuing without): ${err}`);
       noteFallback("The video has no music because generation failed.");
+      console.warn(`[ZackD] Music generation failed (continuing without): ${err}`);
     }
     onProgress?.(0.95);
   }

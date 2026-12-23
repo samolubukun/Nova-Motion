@@ -25,7 +25,7 @@
 import { noteFallback } from "./job-notices";
 import * as fs from "fs";
 import { fetchArrayBuffer } from "./http";
-import { chatCompletion } from "./llm";
+import { planScript } from "./script-craft";
 import * as path from "path";
 import { v4 as uuidv4 } from "uuid";
 import { WavespeedClient } from "./wavespeed";
@@ -131,7 +131,8 @@ function resolveStyleBlock(plan: ComicStoryPlan, requested?: string): string {
 // === 1. Story plan (script parse → characters → shot list) ===
 async function callStoryPlanLLM(input: ComicDramaVideoInput): Promise<ComicStoryPlan> {
   const targetDurationSeconds = input.targetDurationSeconds || 30;
-  const content = await chatCompletion({
+  const content = await planScript({
+    seconds: targetDurationSeconds,
     url: LLM_URL,
     model: LLM_MODEL(),
     temperature: 0.8,
@@ -247,8 +248,8 @@ async function generateSheet(
     // Keep the provider CDN URL — it doubles as a keyframe reference image.
     return { ...character, sheetUrl };
   } catch (err) {
-    console.warn(`[ComicDrama] Sheet generation failed for "${character.name}": ${err}`);
     noteFallback(`No character sheet for ${character.name}; they may look inconsistent.`);
+    console.warn(`[ComicDrama] Sheet generation failed for "${character.name}": ${err}`);
     return null;
   }
 }
@@ -318,8 +319,8 @@ async function generateKeyframe(
       if (url) return url;
       console.warn("[ComicDrama] Reference keyframe returned no output, falling back to text-to-image.");
     } catch (err) {
-      console.warn(`[ComicDrama] Reference keyframe failed, falling back to text-to-image: ${err}`);
       noteFallback("A keyframe was drawn without the character reference.");
+      console.warn(`[ComicDrama] Reference keyframe failed, falling back to text-to-image: ${err}`);
     }
   }
   const { resultUrl } = await client.triggerImage(prompt, size);
@@ -400,8 +401,8 @@ export async function generateComicDramaVideoTimeline(
   try {
     plan = await callStoryPlanLLM(input);
   } catch (err) {
-    console.warn("[ComicDrama] Story plan LLM failed, using fallback structure:", err);
     noteFallback("The script model failed, so a generic story was used.");
+    console.warn("[ComicDrama] Story plan LLM failed, using fallback structure:", err);
     plan = fallbackStoryPlan(input.prompt.slice(0, 120));
   }
   const styleBlock = resolveStyleBlock(plan, input.artStyle);
@@ -448,8 +449,8 @@ export async function generateComicDramaVideoTimeline(
         shotVoices.push({ audioUrl: "", words: [], audioEndSec: 0 });
       }
     } catch (err) {
-      console.warn(`[ComicDrama] TTS failed for shot ${i + 1}: ${err}`);
       noteFallback(`Shot ${i + 1} has no dialogue audio.`);
+      console.warn(`[ComicDrama] TTS failed for shot ${i + 1}: ${err}`);
       shotVoices.push({ audioUrl: "", words: [], audioEndSec: 0 });
     }
     onProgress?.(0.14 + ((i + 1) / Math.max(1, plan.shots.length)) * 0.12);
@@ -485,8 +486,8 @@ export async function generateComicDramaVideoTimeline(
       );
       console.log(`[ComicDrama] Shot ${i + 1}/${plan.shots.length} clip ready.`);
     } catch (err) {
-      console.warn(`[ComicDrama] Clip generation failed for shot ${i + 1}: ${err}`);
       noteFallback(`Shot ${i + 1}: animation failed, so a still is used.`);
+      console.warn(`[ComicDrama] Clip generation failed for shot ${i + 1}: ${err}`);
     }
     onProgress?.(0.26 + ((i + 1) / Math.max(1, plan.shots.length)) * 0.62);
   }
@@ -504,8 +505,8 @@ export async function generateComicDramaVideoTimeline(
         console.log(`[ComicDrama] Background music ready.`);
       }
     } catch (err) {
-      console.warn(`[ComicDrama] Music generation failed (continuing without): ${err}`);
       noteFallback("The video has no music because generation failed.");
+      console.warn(`[ComicDrama] Music generation failed (continuing without): ${err}`);
     }
     onProgress?.(0.95);
   }

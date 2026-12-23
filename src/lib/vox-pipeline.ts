@@ -16,7 +16,7 @@
 import { noteFallback } from "./job-notices";
 import * as fs from "fs";
 import { fetchArrayBuffer } from "./http";
-import { chatCompletion } from "./llm";
+import { planScript } from "./script-craft";
 import * as path from "path";
 import { v4 as uuidv4 } from "uuid";
 import { WavespeedClient, narratedI2VModel } from "./wavespeed";
@@ -84,7 +84,8 @@ function extractJson(text: string): string {
 // === 1. LLM narrative beat map ===
 async function callBeatMapLLM(input: VoxVideoInput): Promise<VoxBeatMap> {
   const targetDurationSeconds = input.targetDurationSeconds || 30;
-  const content = await chatCompletion({
+  const content = await planScript({
+    seconds: targetDurationSeconds,
     url: LLM_URL,
     model: LLM_MODEL(),
     temperature: 0.7,
@@ -196,8 +197,8 @@ export async function generateVoxVideoTimeline(
   try {
     beatMap = await callBeatMapLLM(input);
   } catch (err) {
-    console.warn("[Vox] Beat map LLM failed, using fallback structure:", err);
     noteFallback("The script model failed, so a generic 3-beat outline was used.");
+    console.warn("[Vox] Beat map LLM failed, using fallback structure:", err);
     beatMap = fallbackBeatMap(input.prompt);
   }
   const beats = beatMap.beats;
@@ -233,8 +234,8 @@ export async function generateVoxVideoTimeline(
         sceneVoices.push({ audioUrl: "", words: [], audioEndSec: 5, clipDurationSec: 5 });
       }
     } catch (err) {
-      console.warn(`[Vox] TTS failed for beat ${i + 1}: ${err}`);
       noteFallback(`Beat ${i + 1} has no narration.`);
+      console.warn(`[Vox] TTS failed for beat ${i + 1}: ${err}`);
       sceneVoices.push({ audioUrl: "", words: [], audioEndSec: 5, clipDurationSec: 5 });
     }
     onProgress?.(0.1 + ((i + 1) / Math.max(1, beats.length)) * 0.15);
@@ -269,8 +270,8 @@ export async function generateVoxVideoTimeline(
         clipResults[i] = { videoUrl: clipUrl };
         console.log(`[Vox] Beat ${i + 1} clip ready.`);
       } catch (err) {
-        console.warn(`[Vox] Clip generation failed for beat ${i + 1}: ${err}`);
         noteFallback(`Beat ${i + 1} uses a still poster because animation failed.`);
+        console.warn(`[Vox] Clip generation failed for beat ${i + 1}: ${err}`);
       }
       onProgress?.(0.25 + ((i + 1) / Math.max(1, beats.length)) * 0.6);
     }
@@ -292,8 +293,8 @@ export async function generateVoxVideoTimeline(
         console.log(`[Vox] Background music ready.`);
       }
     } catch (err) {
-      console.warn(`[Vox] Music generation failed (continuing without): ${err}`);
       noteFallback("The video has no music because generation failed.");
+      console.warn(`[Vox] Music generation failed (continuing without): ${err}`);
     }
     onProgress?.(0.95);
   }
