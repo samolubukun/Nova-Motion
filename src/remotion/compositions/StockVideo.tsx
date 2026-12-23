@@ -2,6 +2,7 @@ import { loadFont } from "@remotion/google-fonts/BreeSerif";
 import { Audio, Video } from "@remotion/media";
 import { AbsoluteFill, Sequence, staticFile, useVideoConfig } from "remotion";
 import Subtitle from "./components/Subtitle";
+import { DuckedMusic } from "./components/DuckedMusic";
 
 const { fontFamily } = loadFont();
 const FPS = 30;
@@ -126,11 +127,7 @@ export const StockVideo: React.FC<{ timeline: StockTimelineData }> = ({ timeline
       {timeline.music &&
         timeline.music.map((track, index) => {
           return (
-            <Audio
-              key={`stock-music-${index}`}
-              src={track.audioUrl}
-              volume={track.volume || 0.08}
-            />
+            <DuckedMusic key={`stock-music-${index}`} src={track.audioUrl} volume={track.volume || 0.08} voice={timeline.audio} offsetFrames={INTRO_DURATION} />
           );
         })}
     </AbsoluteFill>

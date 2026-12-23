@@ -2,6 +2,7 @@ import { loadFont } from "@remotion/google-fonts/BreeSerif";
 import { Audio, Video } from "@remotion/media";
 import { AbsoluteFill, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import Subtitle from "./components/Subtitle";
+import { DuckedMusic } from "./components/DuckedMusic";
 
 const { fontFamily } = loadFont();
 const FPS = 30;
@@ -188,11 +189,7 @@ export const WavespeedVideo: React.FC<{ timeline: WavespeedTimelineData }> = ({
       {timeline.music &&
         timeline.music.map((track, index) => {
           return (
-            <Audio
-              key={`wavespeed-music-${index}`}
-              src={resolveAsset(track.audioUrl)}
-              volume={track.volume || 0.12}
-            />
+            <DuckedMusic key={`wavespeed-music-${index}`} src={resolveAsset(track.audioUrl)} volume={track.volume || 0.12} voice={timeline.audio} />
           );
         })}
     </AbsoluteFill>

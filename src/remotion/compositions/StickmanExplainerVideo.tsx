@@ -12,6 +12,7 @@ import {
   useVideoConfig,
 } from "remotion";
 import Subtitle from "./components/Subtitle";
+import { DuckedMusic } from "./components/DuckedMusic";
 
 const { fontFamily } = loadFont("normal", {
   weights: ["400", "600", "700"],
@@ -337,11 +338,7 @@ export const StickmanExplainerVideo: React.FC<{ timeline: StickmanTimelineData }
       {timeline.music &&
         timeline.music.map((track, index) => {
           return (
-            <Audio
-              key={`stickman-music-${index}`}
-              src={resolveAsset(track.audioUrl)}
-              volume={track.volume || 0.12}
-            />
+            <DuckedMusic key={`stickman-music-${index}`} src={resolveAsset(track.audioUrl)} volume={track.volume || 0.12} voice={timeline.audio} />
           );
         })}
     </AbsoluteFill>

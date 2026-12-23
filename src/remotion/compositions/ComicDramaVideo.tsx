@@ -9,6 +9,7 @@ import {
   useVideoConfig,
 } from "remotion";
 import Subtitle from "./components/Subtitle";
+import { DuckedMusic } from "./components/DuckedMusic";
 
 const { fontFamily } = loadFont();
 const FPS = 30;
@@ -269,11 +270,7 @@ export const ComicDramaVideo: React.FC<{ timeline: ComicDramaTimelineData }> = (
       {timeline.music &&
         timeline.music.map((track, index) => {
           return (
-            <Audio
-              key={`comic-music-${index}`}
-              src={resolveAsset(track.audioUrl)}
-              volume={track.volume || 0.12}
-            />
+            <DuckedMusic key={`comic-music-${index}`} src={resolveAsset(track.audioUrl)} volume={track.volume || 0.12} voice={timeline.audio} />
           );
         })}
     </AbsoluteFill>

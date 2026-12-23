@@ -21,6 +21,7 @@ import {
   Easing,
 } from "remotion";
 import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
+import { DuckedMusic } from "./components/DuckedMusic";
 
 const { fontFamily: inter } = loadInter();
 
@@ -835,7 +836,7 @@ export const DynamicMotionGraphics: React.FC<{ storyboard: DynamicStoryboard }> 
             : staticFile(track.audioUrl);
 
         return (
-          <Audio key={`bgm-${index}`} src={musicSrc} volume={track.volume ?? 0.08} />
+          <DuckedMusic key={`bgm-${index}`} src={musicSrc} volume={track.volume ?? 0.08} voice={storyboard.audio} />
         );
       })}
     </AbsoluteFill>

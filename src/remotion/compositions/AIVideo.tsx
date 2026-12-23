@@ -3,6 +3,7 @@ import { Audio } from "@remotion/media";
 import { AbsoluteFill, Sequence, staticFile, useVideoConfig } from "remotion";
 import { Background, BackgroundElement } from "./components/Background";
 import Subtitle from "./components/Subtitle";
+import { DuckedMusic } from "./components/DuckedMusic";
 
 const { fontFamily } = loadFont();
 const FPS = 30;
@@ -109,11 +110,7 @@ export const AIVideo: React.FC<{ timeline: TimelineData }> = ({ timeline }) => {
       {timeline.music &&
         timeline.music.map((track, index) => {
           return (
-            <Audio
-              key={`ai-music-${index}`}
-              src={track.audioUrl}
-              volume={track.volume || 0.08}
-            />
+            <DuckedMusic key={`ai-music-${index}`} src={track.audioUrl} volume={track.volume || 0.08} voice={timeline.audio} offsetFrames={INTRO_DURATION} />
           );
         })}
     </AbsoluteFill>
