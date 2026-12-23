@@ -4,6 +4,7 @@ import * as path from "path";
 import * as fs from "fs";
 import { RenderJob, updateJobStatus, addJobWarning } from "./queue";
 import { runInJob } from "../src/lib/job-notices";
+import { checkRenderedVideo } from "./video-check";
 import { getVideoPath, generateVideoFilename, getVideoUrlWithR2Fallback } from "./storage";
 import { generateWavespeedVideoTimeline } from "../src/lib/wavespeed-timeline";
 import { generateMicroDramaTimeline } from "../src/lib/micro-drama-timeline";
@@ -475,6 +476,10 @@ if (job.videoType === "AgenticVideoGenerator" && job.pipeline) {
     // Calculate render time
     const renderTime = ((Date.now() - startTime) / 1000).toFixed(1);
     console.log(`Render complete for job ${job.id} in ${renderTime}s`);
+
+    for (const issue of await checkRenderedVideo(outputPath, composition.durationInFrames / composition.fps)) {
+      addJobWarning(job.id, issue);
+    }
 
     // Get video URL (tries R2 first if configured, falls back to local)
     const videoUrl = await getVideoUrlWithR2Fallback(filename, baseUrl);
